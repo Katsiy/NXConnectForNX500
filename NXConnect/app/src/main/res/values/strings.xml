@@ -13,6 +13,10 @@
     <string name="browse_gallery">相册 / 传照片</string>
     <string name="remote_control">遥控取景与快门</string>
     <string name="how_to_title">怎么连上相机</string>
+    <string name="how_to_expand">展开</string>
+    <string name="how_to_collapse">收起</string>
+    <string name="advanced_ports_show">高级端口设置（默认 80 / 8080）</string>
+    <string name="advanced_ports_hide">收起端口设置</string>
     <string name="camera_info_title">相机信息</string>
     <string name="sync_time">同步时间</string>
     <string name="syncing_time">正在同步相机时间…</string>
@@ -32,7 +36,7 @@
     <string name="liveview_start">开始取景</string>
     <string name="liveview_stop">停止取景</string>
     <string name="liveview_stopped_hint">取景未启动</string>
-    <string name="remote_hint">按快门会自动完成「半按对焦 → 全按拍摄」（S1 与 S2 必须重叠，这是相机机械快门的硬性要求）。若快门无反应，多半是相机端输入注入组件不可用，请用相机实体按键；相册与传输不受影响。</string>
+    <string name="remote_hint">按快门会自动完成半按对焦与释放。长曝光请先把相机模式拨盘转到 B 档，再使用 B 门。</string>
     <string name="quality_hq">高画质</string>
     <string name="quality_lq">低画质</string>
     <string name="playback">播放/拍摄</string>

@@ -380,7 +380,7 @@ class NxCamera(
      * 数据来源分两层，失败的字段留 null 而不是抛异常：
      *  - **HTTP（可靠）**：机型/固件/MAC 来自 `/api/v1/camera/info`，
      *    电量档位/充电/模式来自 `/api/v1/camera/status`
-     *  - **shell（需要相机端装了 mod 的 telnet）**：相机时间、时间偏差、SD 卡空间、uptime
+     *  - **shell（需要相机端装了 mod 的 SSH 22 或 Telnet 23）**：相机时间、时间偏差、SD 卡空间、uptime
      *
      * 真机实测的限制（会写进 notes 让用户知道为什么某些项是未知）：
      *  - `battery_percent` 恒为 -1：相机硬件不暴露百分比，只能给档位
@@ -406,6 +406,7 @@ class NxCamera(
             }
 
             var shellOk = false
+            var shellTransport: String? = null
             var camTime: String? = null
             var drift: Long? = null
             var sdFree: String? = null
@@ -423,6 +424,8 @@ class NxCamera(
                 )
                 if (res.ok) {
                     shellOk = true
+                    shellTransport = res.transport
+                    NxLog("相机系统信息已读取（通道：${res.transport ?: "unknown"}）")
                     val lines = res.output.lines().map { it.trim() }
                     camTime = lines.firstOrNull {
                         it.matches(Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}.*"""))
@@ -453,7 +456,7 @@ class NxCamera(
                         }
                     }
                 } else {
-                    notes += "读取相机系统信息失败：${res.error}（时间同步需要相机端 telnet 可用）"
+                    notes += "读取相机系统信息失败：${res.error}（时间同步需要相机端 SSH 22 或 Telnet 23 可用）"
                 }
             }
 
@@ -477,6 +480,7 @@ class NxCamera(
                 sdTotalText = sdTotal,
                 uptime = uptime,
                 shellAvailable = shellOk,
+                shellTransport = shellTransport,
                 notes = notes,
             )
         }

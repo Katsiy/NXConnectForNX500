@@ -94,11 +94,29 @@
                             android:maxLines="1" />
                     </com.google.android.material.textfield.TextInputLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAdvancedPorts"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:minWidth="0dp"
+                        android:minHeight="36dp"
+                        android:paddingStart="4dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="4dp"
+                        android:paddingBottom="4dp"
+                        android:text="@string/advanced_ports_show"
+                        android:textColor="@color/nx_text_note"
+                        android:textSize="12sp" />
+
                     <LinearLayout
+                        android:id="@+id/advancedPortRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
 
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/portLayout"
@@ -310,6 +328,7 @@
                         android:stretchColumns="1" />
 
                     <View
+                        android:id="@+id/infoDivider"
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
                         android:layout_marginTop="10dp"
@@ -336,11 +355,31 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <TextView
-                        style="@style/NxSectionTitle"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/helpHeader"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/how_to_title" />
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/NxSectionTitle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/how_to_title" />
+
+                        <TextView
+                            android:id="@+id/helpToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/how_to_collapse"
+                            android:textColor="@color/nx_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/helpText"

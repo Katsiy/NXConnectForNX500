@@ -23,7 +23,7 @@ data class CameraOverview(
     val charging: Boolean? = null,
     val mode: String? = null,
     val drive: String? = null,
-    // ---- 来自 shell（装了 mod 才有 telnet）----
+    // ---- 来自 shell（SSH 22 / Telnet 23）----
     val cameraTime: String? = null,
     val timeDriftSeconds: Long? = null,
     val sdFreeText: String? = null,
@@ -31,14 +31,22 @@ data class CameraOverview(
     val uptime: String? = null,
     // ---- 数据来源与限制说明 ----
     val shellAvailable: Boolean = false,
+    val shellTransport: String? = null,
     val notes: List<String> = emptyList(),
 ) {
     /** 电量档位 0..4 → 可读文本 */
     val batteryText: String
         get() = when {
             batteryPercent != null && batteryPercent >= 0 -> "$batteryPercent%"
-            batteryLevel != null -> "档位 $batteryLevel/4"
+            batteryLevel != null -> "$batteryLevel / 4 格"
             else -> "未知"
+        }
+
+    val shellTransportText: String?
+        get() = when (shellTransport) {
+            "ssh" -> "SSH (22)"
+            "telnet" -> "Telnet (23)"
+            else -> shellTransport
         }
 
     val chargingText: String

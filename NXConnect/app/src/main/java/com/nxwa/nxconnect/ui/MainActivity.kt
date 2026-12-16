@@ -14,9 +14,11 @@ package com.nxwa.nxconnect.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,8 +81,27 @@ class MainActivity : AppCompatActivity() {
         // 恢复上次连接的 IP 与端口
         val prefs = getSharedPreferences("nx", MODE_PRIVATE)
         prefs.getString("last_ip", null)?.let { b.ipInput.setText(it) }
-        b.portInput.setText(prefs.getInt("daemon_port", NxCamera.PORT).toString())
-        b.cgiPortInput.setText(prefs.getInt("cgi_port", NxCamera.CGI_PORT).toString())
+        val savedDaemonPort = prefs.getInt("daemon_port", NxCamera.PORT)
+        val savedCgiPort = prefs.getInt("cgi_port", NxCamera.CGI_PORT)
+        b.portInput.setText(savedDaemonPort.toString())
+        b.cgiPortInput.setText(savedCgiPort.toString())
+        setAdvancedPortsVisible(savedDaemonPort != NxCamera.PORT || savedCgiPort != NxCamera.CGI_PORT)
+
+        b.ipInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                connect(b.ipInput.text?.toString().orEmpty())
+                true
+            } else {
+                false
+            }
+        }
+        b.btnAdvancedPorts.setOnClickListener {
+            setAdvancedPortsVisible(b.advancedPortRow.visibility != View.VISIBLE)
+        }
+        b.helpHeader.setOnClickListener {
+            setHelpExpanded(b.helpText.visibility != View.VISIBLE)
+        }
+
         NxApp.cameraIp?.let {
             b.ipInput.setText(it)
             refreshConnectedUi()
@@ -165,6 +186,7 @@ class MainActivity : AppCompatActivity() {
         val connected = NxApp.isConnected
         b.actionRow.visibility = if (connected) View.VISIBLE else View.GONE
         b.infoCard.visibility = if (connected) View.VISIBLE else View.GONE
+        setHelpExpanded(!connected)
         if (connected) {
             status("已连接：${NxApp.cameraIp}", R.color.nx_ok)
             loadOverview(autoSyncTime = true)
@@ -175,13 +197,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setAdvancedPortsVisible(visible: Boolean) {
+        b.advancedPortRow.visibility = if (visible) View.VISIBLE else View.GONE
+        b.btnAdvancedPorts.setText(
+            if (visible) R.string.advanced_ports_hide else R.string.advanced_ports_show,
+        )
+    }
+
+    private fun setHelpExpanded(expanded: Boolean) {
+        b.helpText.visibility = if (expanded) View.VISIBLE else View.GONE
+        b.helpToggle.setText(if (expanded) R.string.how_to_collapse else R.string.how_to_expand)
+    }
+
     /**
      * 读取并展示相机概览。
      *
      * @param autoSyncTime 连接后自动同步一次相机时间（只在偏差 > 60 秒时才真的写）。
      *   相机时钟实测停在 2015 年，不同步的话照片时间戳全是错的。
      */
-    /** 直读拍摄参数用的 telnet 连接（可选能力，拿不到就一直是 null） */
+    /** 直读拍摄参数用的 shell 连接（SSH 22 优先，自动回退 Telnet 23；拿不到就一直是 null） */
     private var capdtmReader: NxCapdtmReader? = null
 
     /** 参数行是否已追加过，避免重复 */
@@ -202,7 +236,7 @@ class MainActivity : AppCompatActivity() {
                 syncCameraTime(manual = false)
             }
 
-            // telnet 可用时再补一层"直读参数"，失败静默
+            // SSH/Telnet 可用时再补一层"直读参数"，失败静默
             capdtmRowsShown = false
             if (overview.shellAvailable) loadCapdtmParams()
         }
@@ -231,14 +265,18 @@ class MainActivity : AppCompatActivity() {
                 add("SD 卡" to "剩 ${o.sdFreeText ?: "?"} / 共 ${o.sdTotalText}")
             }
             o.uptime?.let { add("运行时间" to it) }
+            o.shellTransportText?.let { add("控制通道" to it) }
             o.mac?.let { add("MAC" to it) }
         }
 
         b.infoTable.removeAllViews()
         for ((label, value) in rows) addInfoRow(label, value)
 
-        // 说明文字统一用浅灰，不再用醒目的警告色
-        b.infoNotes.text = o.notes.joinToString("\n") { "· $it" }
+        // 说明文字统一用浅灰；无备注时隐藏分隔线与备注区
+        val hasNotes = o.notes.isNotEmpty()
+        b.infoDivider.visibility = if (hasNotes) View.VISIBLE else View.GONE
+        b.infoNotes.visibility = if (hasNotes) View.VISIBLE else View.GONE
+        b.infoNotes.text = if (hasNotes) o.notes.joinToString("\n") { "· $it" } else ""
 
         if (o.timeNeedsSync) {
             b.btnSyncTime.text = "同步时间（${o.timeDriftText}）"
@@ -268,6 +306,7 @@ class MainActivity : AppCompatActivity() {
                 text = value
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface))
+                setTypeface(null, Typeface.BOLD)
                 setPadding(0, dp(7), 0, dp(7))
             },
         )
@@ -275,9 +314,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 通过 telnet 直读拍摄参数并追加到信息表。
+     * 通过 SSH（22）/ Telnet（23）直读拍摄参数并追加到信息表。
      *
-     * 这是**可选能力**：原厂固件没有 telnet，只有装了相机端组件（NX-KS 等）才有。
+     * 这是**可选能力**：原厂固件没有 shell，只有装了相机端组件（Metol / NX-KS 等）才有。
      * 拿不到就静默跳过，界面上不会出现任何错误提示 —— 少显示几行，而不是报错。
      *
      * 读到的值是相机给的**确切枚举名**（`ISO_100` / `WB_AUTO` …），不需要换算，
@@ -299,11 +338,11 @@ class MainActivity : AppCompatActivity() {
             params.imageQuality?.let { addInfoRow("画质", CapdtmLabels.imageQuality(it)) }
             params.afMode?.let { addInfoRow("对焦模式", CapdtmLabels.afMode(it)) }
             params.shootingMode?.let { addInfoRow("曝光模式", CapdtmLabels.shootingMode(it)) }
-            NxApp.log("capdtm 直读成功：${params.summaryLine()}")
+            NxApp.log("capdtm 直读成功（${reader.transportName ?: "?"}）：${params.summaryLine()}")
         }
     }
 
-    /** 页面销毁时断开 telnet，避免残留连接占着相机端的 inetd 槽位 */
+    /** 页面销毁时断开 shell 连接，避免残留会话占着相机端槽位 */
     override fun onDestroy() {
         capdtmReader?.disconnect()
         capdtmReader = null

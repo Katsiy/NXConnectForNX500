@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 35
         // 版本规则：<主>.<次>.<修订>；每加一次功能或修一批 bug 就把 versionCode +1
-        versionCode = 33
-        versionName = "0.17.0"
+        versionCode = 35
+        versionName = "0.18.0"
 
         buildConfigField("String", "BUILD_STAMP", "\"$buildStamp\"")
         resValue("string", "build_stamp", "\"$buildStamp\"")
@@ -92,6 +92,17 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                "META-INF/versions/11/OSGI-INF/MANIFEST.MF",
+                "META-INF/versions/15/OSGI-INF/MANIFEST.MF",
+                "META-INF/versions/23/OSGI-INF/MANIFEST.MF",
+            )
+        }
+    }
+
     testOptions {
         // 协议层刻意做成纯 JVM（不碰 Android 类），所以这里不需要 Android 资源，
         // 也不允许用 returnDefaultValues 掩盖“误用平台类”的问题。
@@ -117,8 +128,18 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
 
+    // SSH 22 客户端（Metol / 新版 NX-KS 退役 telnet 后默认走 Dropbear SSH，仅 ed25519 主机密钥）
+    // bcprov-jdk18on 为 Android API 24-32 提供 Ed25519 / X25519 加密后端
+    implementation(libs.jsch)
+    implementation(libs.bcprov)
+
     // 协议层是纯 JVM 的（不依赖 Android 类），所以能在本机直接跑单元测试。
     // 测试里用 JDK 内置 HttpServer 模拟相机端，被测对象是真实的 NxCamera 实现。
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.android)
+
+    // 端到端单测用本地嵌入式 Ed25519 SSH 服务器
+    testImplementation(libs.sshd.core)
+    testImplementation(libs.eddsa)
+    testImplementation(libs.slf4j.nop)
 }

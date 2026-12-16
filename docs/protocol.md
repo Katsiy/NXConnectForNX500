@@ -23,8 +23,9 @@ third-party camera-side package (see [NOTICE](../NOTICE)):
 |---|---|---|
 | **80** | `nx-remote-controller-daemon` (mongoose HTTP) | JSON API, liveview, input injection, OSD |
 | **8080** | busybox httpd + CGI | file listing, thumbnails |
-| **21** | FTP (root, no password) | raw file retrieval, root = SD card |
-| **23** | telnet (root, no password) | shell |
+| **21** | FTP (root, no password) | raw file retrieval, root = SD card *(retired in Metol since 2026-11-02)* |
+| **22** | `dropbear` SSH (root, blank pw `-B` / Ed25519 key) | shell & SFTP *(Metol primary since 2026-11-02)* |
+| **23** | telnet (root, no password) | shell *(legacy NX-KS / nx-remote-controller-mod; client fallback)* |
 | 5681/udp | daemon broadcast | device discovery |
 
 If the camera-side package is not installed, none of this works.
@@ -69,8 +70,9 @@ translate or extend this document are welcome.
 |---|---|---|
 | **80** | `nx-remote-controller-daemon` | mongoose HTTP，**第三方组件**（非三星原厂）|
 | **8080** | busybox httpd + CGI | 根目录 `/opt/usr/nx-ks/nx-rc/capdtm/www` |
-| **21** | FTP（root 免密） | 根目录 `/opt/storage/sdcard`（SD 卡） |
-| **23** | telnet（root 免密） | shell 通路，装机脚本无条件拉起 |
+| **21** | FTP（root 免密） | 根目录 `/opt/storage/sdcard`（SD 卡；Metol 自 2026-11-02 起退役） |
+| **22** | `dropbear` SSH（root 空密码 `-B` / Ed25519 公钥） | shell 与 SFTP（Metol 自 2026-11-02 起唯一远程通道） |
+| **23** | telnet（root 免密） | shell 通路（经典 NX-KS / nx-remote-controller-mod；App 作为回退支持） |
 | 5681/udp | daemon 广播 | 设备发现 |
 
 **重要**：原厂固件**没有** httpd、telnetd、ftpd。这些全部来自第三方改机包。
@@ -391,11 +393,28 @@ GET /DCIM/<目录>/<文件名>     # 端口 80，原图
 
 ---
 
-## 7. 相机 shell（telnet 23，root 免密）
+## 7. 相机 shell（SSH 22 / telnet 23）
 
-装机脚本无条件拉起 telnetd，这是最有价值的"逃生通道"。
+社区改机包存在新旧两套远程 shell 协议，App 侧采用 **SSH 22 优先 → Telnet 23 自动回退**：
 
-### 7.1 telnet 客户端的两个必踩坑
+### 7.0 新版 Metol：Dropbear SSH（22 端口，2026-11-02 起）
+
+Metol 自 2026-11-02 起正式退役 Telnet（23）与 FTP（21），发布包不再附带 `telnetd`，
+改由开机脚本无条件拉起自编的 **Dropbear 2024.86**（及 OpenSSH 9.9p1 `sftp-server`）：
+
+```sh
+setsid /opt/usr/nx-ks/dropbear/run.sh -F -B -p 22 \
+    -r /opt/usr/nx-ks/dropbear/dropbear_ed25519_host_key
+```
+
+客户端连接契约要点：
+- **主机密钥仅生成 `ed25519`**（无 RSA/ECDSA）→ Android 7.0–12（API 24–32）系统 JCA 不内置 Ed25519/X25519，客户端需携带 `bcprov` 等加密后端。
+- **`-B` 允许空密码登录**：连接账号 `root`，需显式启用 `password`/`keyboard-interactive` 认证并提交空串 `""`（不可传 `null`），同时支持 `authorized_keys` 公钥认证。
+- **使用 SSH `exec` 通道**：每条命令独立拿干净 stdout，彻底避开下述 telnet 的 IAC、回显与提示符正则问题；`st` 命令输出首部仍可能带 `\x00`，需保留 NUL 剔除。
+
+### 7.1 经典版：telnet（23 端口，root 免密）与必踩坑
+
+老版装机脚本无条件拉起 telnetd，仍作为客户端回退通道保留。
 
 **坑 1：IAC 协商 + 回显。** 一连上服务器就发：
 
@@ -537,7 +556,7 @@ NX500 键码（实测）：
 7. **取景要复用连接**（keep-alive），否则掉帧
 8. **快门必须 S1 按住 + S2 点击**
 9. **别用文件数差值算照片张数**（一张写 JPG+SRW）
-10. **telnet 要过滤 IAC，并用行尾正则匹配提示符**
+10. **shell 优先走 SSH 22（Ed25519 + 空密码 `-B`），回退 telnet 23 时要过滤 IAC 并用行尾正则匹配提示符**
 11. **时间同步用墙上时间字符串**，不要用 `@epoch`
 12. **时间同步不是一劳永逸**（RTC 写不进去），每次连接检查
 

@@ -267,10 +267,6 @@ class RemoteActivity : AppCompatActivity() {
         b.btnKeysToggle.setOnClickListener { toggleKeyPanel() }
         b.btnBulbLcd.setOnClickListener { toggleBulbLcdOff() }
 
-        b.btnBulb.setOnClickListener {
-            if (bulbRunning) stopBulb() else startBulb()
-        }
-
         buildKeyPanel()
         unifyToggleRow()
 
@@ -295,10 +291,25 @@ class RemoteActivity : AppCompatActivity() {
         }
         previewContainer.addView(osdView, previewContainer.indexOfChild(b.liveView) + 1)
         osdSwitch = SwitchCompat(this).apply {
-            text = "相机屏幕"
+            text = "相机屏幕镜像"
             contentDescription = "把相机界面叠加在实时取景上"
             setTextColor(ContextCompat.getColor(this@RemoteActivity, R.color.nx_on_surface))
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val osdSwitchCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            background = roundedFill(
+                ContextCompat.getColor(this@RemoteActivity, R.color.nx_surface_container),
+                ContextCompat.getColor(this@RemoteActivity, R.color.nx_outline_variant),
+            )
+            addView(
+                osdSwitch,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
         osdNavigation = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val keys = listOf(KeyMap.UP, KeyMap.DOWN, KeyMap.LEFT, KeyMap.RIGHT,
@@ -335,8 +346,13 @@ class RemoteActivity : AppCompatActivity() {
             ContextCompat.getColor(this, R.color.nx_outline_variant), R.color.nx_on_surface)
         osdNavigation.addView(markShootingButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        b.controlPanel.addView(osdSwitch, 0, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val osdCardLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            bottomMargin = dp(8)
+        }
+        b.controlPanel.addView(osdSwitchCard, 0, osdCardLp)
         b.controlPanel.addView(osdNavigation, 1, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         osdSwitch.setOnCheckedChangeListener { _, checked ->
@@ -419,13 +435,7 @@ class RemoteActivity : AppCompatActivity() {
         b.liveStatus.text = when {
             previewMode == PreviewMode.OVERLAY && !overlayGeometryOk ->
                 "$liveStatusText\n取景比例非 3:2，叠加暂不可用"
-            previewMode == PreviewMode.OVERLAY -> {
-                // 把两路各自的真实帧率和 OSD 三段耗时都摆出来，用于判断
-                // 帧率是"被限速器卡住"还是"真的慢"。
-                val lv = String.format(java.util.Locale.US, "%.1f", b.liveView.liveFps)
-                "$liveStatusText\nOSD · $osdStatusText\n两路 · 取景 ${lv}fps" +
-                    " / 间隔 ${b.liveView.minFrameIntervalMs}ms"
-            }
+            previewMode == PreviewMode.OVERLAY -> "$liveStatusText\n屏幕镜像 · $osdStatusText"
             previewNotice != null -> "$liveStatusText\n$previewNotice"
             else -> liveStatusText
         }
@@ -528,19 +538,10 @@ class RemoteActivity : AppCompatActivity() {
                     val prepared = withContext(Dispatchers.Default) {
                         OsdView.prepareFrame(OsdView.parseResponse(raw))
                     }
-                    val prepMs = SystemClock.elapsedRealtime() - started - requestMs
-                    val submitStart = SystemClock.elapsedRealtime()
                     osdView.submitPrepared(prepared)
-                    val submitMs = SystemClock.elapsedRealtime() - submitStart
                     val count = prepared.changedBlockCount
-                    // ★ 诊断用：把三段耗时都显示出来，定位 App 侧瓶颈。
-                    //   net = HTTP 往返（相机端实测中位约 200ms）
-                    //   prep = 键控 + 块拷贝（在 Dispatchers.Default）
-                    //   submit = 主线程合成 + 失效
-                    //   若 net+prep+submit 远小于实际帧间隔，说明瓶颈在渲染合成而非这些阶段。
-                    osdStatusText = if (count == 0) "无变化 · net ${requestMs}ms prep ${prepMs}ms sub ${submitMs}ms"
-                        else "更新 $count 块 · net ${requestMs}ms prep ${prepMs}ms sub ${submitMs}ms"
-                    // 诊断用，放在状态串里不是给用户看的重点；详见 renderPreviewStatus 的拼装。
+                    osdStatusText = if (count == 0) "已同步 · ${requestMs}ms"
+                        else "更新 $count 块 · ${requestMs}ms"
                     observeOsdFrame(count, requestInputSequence, requestedAfterKeys)
                     renderPreviewStatus()
                     refreshOsdFeedback()
@@ -681,7 +682,7 @@ class RemoteActivity : AppCompatActivity() {
         val pending = pendingInput
         if (pending != null && current && pending.acknowledgedAt != null && changed > 0) {
             pendingInput = null
-            inputFeedback = "已收到“${pending.label}”后的变化画面（$changed 块），请核对结果"
+            inputFeedback = "已发送「${pending.label}」，画面已更新（$changed 块）"
             stateBasis = "按键推测；后续画面已更新"
             if (pending.ambiguous) {
                 cameraUi = CameraUi.UNKNOWN
@@ -730,7 +731,7 @@ class RemoteActivity : AppCompatActivity() {
                 cameraUi = CameraUi.UNKNOWN
                 menuDepth = null
                 stateBasis = "操作结果未确认"
-                inputFeedback = "“${pending.label}”后尚未观察到变化；没有自动重发"
+                inputFeedback = "发送「${pending.label}」后未见画面变化"
                 configureLiveView()
             } else {
                 inputFeedback = if (acknowledged == null) "正在发送“${pending.label}” · ${elapsed}s"

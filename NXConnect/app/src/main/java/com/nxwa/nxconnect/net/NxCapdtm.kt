@@ -40,22 +40,22 @@ import java.io.IOException
  * 说明可能只写到影子寄存器。
  * 因此本类只提供读写原语，**是否真的生效需要在真机上用相机屏幕核对**。
  */
-class NxCapdtm(private val telnet: NxTelnet) {
+class NxCapdtm(private val shell: NxShellSession) {
 
     /** 读用户态参数，返回值名（如 `ISO_100`） */
     @Throws(IOException::class)
     fun getUsr(name: String): String? =
-        parseUserData(telnet.run("st cap capdtm getusr $name", COMMAND_TIMEOUT_MS))
+        parseUserData(shell.run("st cap capdtm getusr $name", COMMAND_TIMEOUT_MS))
 
     /** 读用户态参数，同时拿到值 ID（如 `ISO_100` → 0x50001） */
     @Throws(IOException::class)
     fun getUsrFull(name: String): Pair<String, Long>? =
-        parseUserDataFull(telnet.run("st cap capdtm getusr $name", COMMAND_TIMEOUT_MS))
+        parseUserDataFull(shell.run("st cap capdtm getusr $name", COMMAND_TIMEOUT_MS))
 
     /** 读变量，返回原始 u32 */
     @Throws(IOException::class)
     fun getVar(name: String): Long? =
-        parseVariable(telnet.run("st cap capdtm getvar $name", COMMAND_TIMEOUT_MS))
+        parseVariable(shell.run("st cap capdtm getvar $name", COMMAND_TIMEOUT_MS))
 
     /**
      * 写变量。
@@ -67,7 +67,7 @@ class NxCapdtm(private val telnet: NxTelnet) {
     fun setVar(name: String, value: Long, length: Int = 4): Boolean {
         require(length in 1..4) { "长度只能是 1..4 字节" }
         val hex = String.format("0x%0${length * 2}x", value and maskOf(length))
-        val out = telnet.run("st cap capdtm setvar $name $hex $length", COMMAND_TIMEOUT_MS)
+        val out = shell.run("st cap capdtm setvar $name $hex $length", COMMAND_TIMEOUT_MS)
         return out.contains("VariableData is set", ignoreCase = true)
     }
 

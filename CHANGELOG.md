@@ -4,6 +4,27 @@
 
 ---
 
+## 0.18.0
+
+### 新增：SSH 22 优先 + Telnet 23 自动回退
+
+响应 **Metol**（原 NX-WA / NX-KS 后期版，2026-11-02 起退役 Telnet 23 与 FTP 21、改用 Dropbear SSH 22）的协议变化，相机 shell 通道改为双协议自动适配：
+
+- 新增统一抽象 `NxShellSession` 与 `NxSsh` 客户端（基于 `mwiede/jsch` + `bcprov-jdk18on`），原生支持 Dropbear 的 **Ed25519 主机密钥**与 **`-B` 空密码登录**（兼容 Android 7.0 / API 24+），通过 SSH `exec` 通道执行命令。
+- 重构 `NxShell.openSession` / `NxShell.run` / `NxCapdtm` / `NxCapdtmReader`：**优先连接 SSH（22 端口），失败自动回退 Telnet（23 端口）**，同时消除 `NxShell` 与 `NxTelnet` 之间重复的 Telnet 读取逻辑。
+- 为 SSH 与 Telnet 统一注入 `NetworkBinder` 绑定网络的 `SocketFactory`，确保相机热点无外网时不误走蜂窝网络。
+- 更新首页引导文案（区分 Metol「远程控制 ☑」+ SSH 22 与经典 NX-KS / Telnet 23）、`README.md` 与 `docs/protocol.md`。
+- 新增 `NxShellTransportTest` 端到端单元测试（基于本地嵌入式 Ed25519 SSH 服务器与模拟 Telnet 服务器），单元测试 147 → **155**；并在真实 NX500（Metol `v1.15.12` / Dropbear `2024.86`）实机验证 SSH 22 通过。
+
+### 优化：界面交互与文案打磨
+
+- 主界面折叠「高级端口设置」，仅在非默认端口或手动展开时显示；支持在 IP 输入框按键盘「完成」直接连接。
+- 主界面「怎么连上相机」在连接后自动收起并支持点击展开/收起；信息卡片展示命中的「控制通道（SSH 22 / Telnet 23）」，无附加说明时隐藏底部空分隔线。
+- 遥控页修复按键面板按钮默认文案与初始展开状态相反的问题，将「相机屏幕镜像」开关放进独立卡片，并精简取景叠加状态栏（去掉开发者调试计时）。
+- 精简 `remote_hint` 与遥控提示文案，去掉过时的开发者排障口径。
+
+---
+
 ## 0.17.0
 
 ### 新增：通过 telnet 直读拍摄参数

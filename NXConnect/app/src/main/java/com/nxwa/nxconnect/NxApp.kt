@@ -16,6 +16,7 @@ import android.content.Context
 import android.util.Log
 import com.nxwa.nxconnect.net.AndroidHttpBinder
 import com.nxwa.nxconnect.net.NxCamera
+import com.nxwa.nxconnect.net.NxShell
 import com.nxwa.nxconnect.net.NetworkBinder
 /**
  * 全局单例：保存当前连接的相机、网络绑定状态，以及一个便于用户回报问题的日志缓冲。
@@ -28,6 +29,8 @@ class NxApp : Application() {
         // 尽早安装：真机出现过"切画质后进程直接没了"，没有日志就无从定位
         CrashLog.install(this)
         NetworkBinder.appContext = this
+        NxShell.socketFactoryProvider = { NetworkBinder.boundNetwork?.socketFactory }
+        NxShell.logger = { msg -> log(msg) }
         Log.i(TAG, "NX 连接启动 v${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP})")
     }
 

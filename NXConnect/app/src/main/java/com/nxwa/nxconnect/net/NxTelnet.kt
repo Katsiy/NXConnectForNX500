@@ -17,9 +17,10 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.SocketFactory
 
 /**
- * 相机端 telnet（23 端口）的最小客户端。
+ * 相机端 telnet（23 端口）的最小客户端，实现 [NxShellSession]。
  *
  * ## 为什么需要它
  *
@@ -50,7 +51,8 @@ class NxTelnet(
     private val ip: String,
     private val port: Int = 23,
     private val connectTimeoutMs: Int = 4_000,
-) : Closeable {
+    private val socketFactory: SocketFactory? = null,
+) : NxShellSession {
 
     private var socket: Socket? = null
     private var output: OutputStream? = null
@@ -64,7 +66,9 @@ class NxTelnet(
     @Volatile
     private var closed = false
 
-    val isConnected: Boolean
+    override val transportName: String = "telnet"
+
+    override val isConnected: Boolean
         get() = !closed && socket?.isConnected == true
 
     /**
@@ -72,10 +76,11 @@ class NxTelnet(
      *
      * @throws IOException 连不上、或登录超时
      */
-    fun connect() {
+    @Throws(IOException::class)
+    override fun connect() {
         close()
         closed = false
-        val s = Socket()
+        val s = socketFactory?.createSocket() ?: Socket()
         s.soTimeout = READ_POLL_MS
         s.connect(InetSocketAddress(ip, port), connectTimeoutMs)
         socket = s
@@ -89,9 +94,18 @@ class NxTelnet(
         }
         buffer.setLength(0)
         sendLine("root")
-        if (!awaitText("#", LOGIN_TIMEOUT_MS)) {
-            close()
-            throw IOException("root 登录失败（提示符未出现）")
+        if (!awaitPrompt(LOGIN_TIMEOUT_MS)) {
+            if (buffer.contains("assword", ignoreCase = true)) {
+                buffer.setLength(0)
+                sendLine("")
+                if (!awaitPrompt(LOGIN_TIMEOUT_MS)) {
+                    close()
+                    throw IOException("root 登录失败（提示符未出现）")
+                }
+            } else {
+                close()
+                throw IOException("root 登录失败（提示符未出现）")
+            }
         }
         buffer.setLength(0)
     }
@@ -103,7 +117,7 @@ class NxTelnet(
      * @param timeoutMs 等待提示符的超时；`st cap capdtm usrlist` 这类要放宽
      */
     @Throws(IOException::class)
-    fun run(command: String, timeoutMs: Int = DEFAULT_COMMAND_TIMEOUT_MS): String = synchronized(lock) {
+    override fun run(command: String, timeoutMs: Int): String = synchronized(lock) {
         require(!command.contains('\n')) { "命令不能含换行" }
         if (!isConnected) throw IOException("telnet 未连接")
 
@@ -113,7 +127,7 @@ class NxTelnet(
         val deadline = System.currentTimeMillis() + timeoutMs
         var matched = false
         while (System.currentTimeMillis() < deadline) {
-            if (PROMPT.containsMatchIn(buffer)) {
+            if (PROMPT.containsMatchIn(stripAnsi(buffer.toString()))) {
                 matched = true
                 break
             }
@@ -121,13 +135,13 @@ class NxTelnet(
         }
         if (!matched) throw IOException("命令超时：$command")
 
-        val text = buffer.toString()
+        val text = stripAnsi(buffer.toString())
         buffer.setLength(0)
         return clean(text, command)
     }
 
     /** 命令是否可能可用（探测用）：失败返回 null 而不是抛异常 */
-    fun tryRun(command: String, timeoutMs: Int = DEFAULT_COMMAND_TIMEOUT_MS): String? =
+    override fun tryRun(command: String, timeoutMs: Int): String? =
         try {
             run(command, timeoutMs)
         } catch (e: IOException) {
@@ -200,6 +214,18 @@ class NxTelnet(
         return buffer.contains(text)
     }
 
+    private fun awaitPrompt(timeoutMs: Int): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (PROMPT.containsMatchIn(stripAnsi(buffer.toString()))) return true
+            if (!pump()) return false
+        }
+        return PROMPT.containsMatchIn(stripAnsi(buffer.toString()))
+    }
+
+    private fun stripAnsi(s: String): String =
+        s.replace(Regex("""\u001B\[[0-9;]*[A-Za-z]"""), "")
+
     /** 去掉第一行回显与末尾提示符 */
     private fun clean(raw: String, command: String): String {
         var text = raw
@@ -221,7 +247,6 @@ class NxTelnet(
         const val READ_POLL_MS = 300
 
         const val LOGIN_TIMEOUT_MS = 6_000
-        const val DEFAULT_COMMAND_TIMEOUT_MS = 12_000
 
         /** `[root@drime5 /]# ` 或 `# ` */
         val PROMPT = Regex("(\\[[^\\]]*\\]\\s*)?#\\s*$", RegexOption.MULTILINE)

@@ -15,7 +15,7 @@
 > 详见 [docs/model-compatibility.md](docs/model-compatibility.md)。
 
 [![build](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml/badge.svg)](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml)
-![tests](https://img.shields.io/badge/tests-132%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-155%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 ---
@@ -32,8 +32,8 @@
 | **B 门长曝光** | App 内计时，可同时关闭相机屏幕省电/避免漏光 |
 | **相机屏幕镜像** | **把相机自己的屏幕投到手机上，并能用手机按键操作相机菜单**  |
 | **遥控按键** | 30 个按键（P/A/S/M、ISO、白平衡、测光、转盘……），映射自相机机身实体键 |
-| **自动同步时间** | 连接后静默同步相机时钟 |
-| **直读拍摄参数** | 主界面显示真实 ISO、白平衡、测光、驱动、画质、对焦模式（相机给的原始枚举值，不靠屏幕镜像猜）。**前提较严**：需相机端 telnet 可用，且 `st cap` 只在**相机 app 未运行**时才有输出 —— 实际属于诊断性质，正常拍摄时不会出现 |
+| **自动同步时间** | 连接后静默同步相机时钟（优先走 SSH 22，老版自动回退 Telnet 23） |
+| **直读拍摄参数** | 主界面显示真实 ISO、白平衡、测光、驱动、画质、对焦模式（相机给的原始枚举值，不靠屏幕镜像猜）。**前提较严**：需相机端 SSH 22 或 Telnet 23 可用，且 `st cap` 只在**相机 app 未运行**时才有输出 —— 实际属于诊断性质，正常拍摄时不会出现 |
 
 程序主界面
 
@@ -60,9 +60,13 @@ App 把这张画面叠加在实时取景之上，于是你能一边看构图、�
 （它们都包含同一个遥控服务）：
 
 - [nx-remote-controller-mod](https://github.com/mewlips/nx-remote-controller-mod)
-- NX-KS（https://github.com/ottokiksmaler/nx500_nx1_modding） / [NX-WA](https://github.com/WApaperplane/NXWA-nx500_modding) 这类整合包
+- [Metol](https://github.com/WApaperplane/metol)（原 NX-WA，基于 NX-KS 演进）或经典 NX-KS（https://github.com/ottokiksmaler/nx500_nx1_modding）
 
-装好后，相机上开启Telnet并连接WiFi即可启动服务。
+启用方式取决于所装组件：
+- **Metol（2026-11 起）**：在相机主菜单勾选「远程控制 ☑」开启相册与遥控（80/8080 端口）；系统调试通道已从 Telnet（23）退役并改为开机自启 **Dropbear SSH（22 端口，空密码）**。
+- **经典 NX-KS / nx-remote-controller-mod**：按相机 `MOBILE` 键或在菜单开启遥控 / Telnet（23 端口）并连上 Wi-Fi。
+
+本 App 会自动尝试 **SSH 22 优先 → Telnet 23 回退**，新老版本无需手动切换。
 
 **本仓库不包含、也不分发这些组件**，请自行从上游获取。
 它们与本项目无隶属关系，各自以自己的许可证发布（详见 [NOTICE](NOTICE)）。
@@ -109,7 +113,7 @@ App 把这张画面叠加在实时取景之上，于是你能一边看构图、�
 git clone https://github.com/Katsiy/NXConnectForNX500.git
 cd NXConnectForNX500/NXConnect
 
-# 单元测试（132 个）
+# 单元测试（155 个）
 ./gradlew :app:testDebugUnitTest
 
 # 构建
@@ -163,7 +167,9 @@ python tools/verify_mock_osd.py
 | [docs/osd-mirror.md](docs/osd-mirror.md) | 相机屏幕镜像的协议与实现要点 |
 | [docs/osd-measurements.md](docs/osd-measurements.md) | OSD 的真机实测数据（含对照实验与结论修正过程） |
 | [docs/feasibility-EFH.md](docs/feasibility-EFH.md) | 几个功能的可行性实测与结论（含做不了的） |
-| [docs/camera-side-input-failure.md](docs/camera-side-input-failure.md) | 相机端按键注入为何失效（glibc ABI 问题，App 侧无解） |
+| [docs/capdtm-reference.md](docs/capdtm-reference.md) | 拍摄参数读写参考（129 个 `usrlist` / 66 个 `varlist` 参数表与实测边界） |
+| [docs/model-compatibility.md](docs/model-compatibility.md) | 机型差异考证（NX500 / NX1 / NX300） |
+| [docs/camera-side-input-failure.md](docs/camera-side-input-failure.md) | 历史排障记录（主结论已修正：按键注入实测可用，含快门时序验证） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 参与开发前请读 |
 
