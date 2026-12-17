@@ -7,29 +7,46 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- ============ 顶部栏（补状态栏内边距，避免被遮挡）============ -->
+    <!-- ============ Top Bar ============ -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@android:color/transparent"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/remote_title" />
+        app:title="@string/remote_title">
 
-    <!-- ============ 取景区 ============ -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRemoteLut"
+            style="@style/NxButton.Compact"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_gravity="end"
+            android:layout_marginEnd="12dp"
+            android:text="@string/lut_short"
+            app:backgroundTint="@color/nx_tertiary_container"
+            app:icon="@drawable/ic_palette"
+            app:iconSize="16dp"
+            app:iconTint="@color/nx_on_tertiary_container"
+            android:textColor="@color/nx_on_tertiary_container" />
+    </com.google.android.material.appbar.MaterialToolbar>
+
+    <!-- ============ Viewfinder ============ -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        android:layout_weight="37">
+        android:layout_weight="46">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:cardBackgroundColor="#000000"
             app:cardCornerRadius="20dp"
-            app:cardElevation="0dp">
+            app:cardElevation="0dp"
+            app:strokeColor="@color/nx_outline_variant"
+            app:strokeWidth="1dp">
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -40,7 +57,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
-                <!-- 状态卡片：分辨率/画质/帧率 + OSD 耗时 + 两路帧率（最多三行） -->
+                <!-- Clean minimal HUD pill -->
                 <TextView
                     android:id="@+id/liveStatus"
                     android:layout_width="wrap_content"
@@ -48,59 +65,54 @@
                     android:layout_gravity="top|start"
                     android:layout_margin="10dp"
                     android:background="@drawable/bg_pill"
-                    android:maxWidth="300dp"
+                    android:maxWidth="240dp"
                     android:paddingStart="10dp"
-                    android:paddingTop="5dp"
+                    android:paddingTop="4dp"
                     android:paddingEnd="10dp"
-                    android:paddingBottom="5dp"
+                    android:paddingBottom="4dp"
                     android:text="@string/liveview_stopped_hint"
-                    android:textColor="#DCE6F5"
-                    android:textSize="12sp" />
+                    android:textColor="#E2EBF8"
+                    android:textSize="11sp" />
 
-
+                <!-- Compact floating viewfinder controls -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|end"
                     android:layout_margin="10dp"
-                    android:orientation="vertical">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnLive"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:minWidth="0dp"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="@string/liveview_start"
-                        android:textSize="12sp" />
+                    android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnQuality"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/NxButton.Compact"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:layout_marginTop="6dp"
-                        android:minWidth="0dp"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="@string/quality_hq"
-                        android:textSize="12sp" />
+                        android:layout_height="34dp"
+                        android:text="@string/quality_lq"
+                        android:textColor="#EDF1F7"
+                        app:backgroundTint="@color/nx_scrim_pill"
+                        app:cornerRadius="999dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLive"
+                        style="@style/NxButton.Compact"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/liveview_start"
+                        android:textColor="#EDF1F7"
+                        app:backgroundTint="@color/nx_scrim_pill"
+                        app:cornerRadius="999dp" />
                 </LinearLayout>
             </FrameLayout>
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>
 
-    <!-- ============ 控制区 ============
-         ★ 必须放在滚动容器里，否则按键面板展开后总高度超过屏幕，
-           超出部分会被直接裁掉且无法滚动（v0.10.0 就是这么"新功能全看不见"的）。
-         权重 63 与取景区的 37 配对：不滚动时控制区也能占到屏幕内。 -->
+    <!-- ============ Control Deck ============ -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/controlScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="63"
+        android:layout_weight="54"
         android:clipToPadding="false"
         android:fillViewport="true">
 
@@ -112,98 +124,156 @@
             android:paddingStart="12dp"
             android:paddingTop="12dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="12dp">
 
-        <!-- 主快门 -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnShutter"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:text="@string/shutter"
-            android:textSize="18sp"
-            app:icon="@drawable/ic_camera"
-            app:iconGravity="textStart"
-            app:iconPadding="10dp"
-            app:iconSize="24dp" />
-
-        <!-- B 门：开始后 S2 保持按下，快门持续开启，再点一次结束 -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnBulb"
-            style="@style/NxButton.Outlined"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/bulb_start"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/bulbInfo"
-            style="@style/NxNote"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="@string/bulb_prerequisite"
-            android:visibility="gone" />
-
-        <!-- B 门期间是否关掉相机屏幕（省电 + 避免屏幕漏光）。
-             注意与「手机屏幕常亮」不冲突：那是两个不同的设备，各管各的。 -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnBulbLcd"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:minWidth="0dp"
-            android:text="@string/bulb_lcd_off_on"
-            android:textSize="12sp" />
-
-        <!-- 次要按键：静音 / 播放切换 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSilentToggle"
-                style="@style/NxButton.Outlined"
-                android:layout_width="0dp"
+            <!-- Primary Shutter + Bulb Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/silent_off"
-                android:textSize="13sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPlayback"
-                style="@style/NxButton.Outlined"
-                android:layout_width="0dp"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnShutter"
+                    android:layout_width="0dp"
+                    android:layout_height="58dp"
+                    android:layout_weight="1.5"
+                    android:text="@string/shutter"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_camera"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="22dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBulb"
+                    style="@style/NxButton.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="58dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/bulb_short"
+                    android:textSize="14sp"
+                    app:cornerRadius="16dp" />
+            </LinearLayout>
+
+            <!-- Active Bulb bar (hidden when not running) -->
+            <LinearLayout
+                android:id="@+id/bulbBar"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="@string/playback"
-                android:textSize="13sp" />
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_thumb"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="6dp"
+                android:visibility="gone">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnKeysToggle"
-                style="@style/NxButton.Outlined"
-                android:layout_width="0dp"
+                <TextView
+                    android:id="@+id/bulbInfo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/bulb_prerequisite"
+                    android:textColor="@color/nx_on_surface"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBulbLcd"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:text="@string/bulb_lcd_off_on"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Quick Toggles Row (Material 3 surface pills) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="@string/keys_collapse"
-                android:textSize="13sp" />
-        </LinearLayout>
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
 
-        <!-- A/B/C 组按键面板（三组分区，运行时动态生成按钮） -->
-        <include layout="@layout/view_remote_keys" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSilentToggle"
+                    style="@style/NxButton.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="44dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/silent_short_off"
+                    android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/remoteHint"
-            style="@style/NxNote"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="@string/remote_hint" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPlayback"
+                    style="@style/NxButton.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="44dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/playback"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOsdToggle"
+                    style="@style/NxButton.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="44dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/osd_short_off"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeysToggle"
+                    style="@style/NxButton.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="44dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/keys_short"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Camera OSD Navigation Bar (visible only when Screen Mirror is ON) -->
+            <LinearLayout
+                android:id="@+id/osdNavContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
+            <!-- Physical Camera Keys Panel (collapsed by default for clean UI) -->
+            <include layout="@layout/view_remote_keys" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

@@ -1,11 +1,6 @@
 /*
- * NXConnectForNX500 — 三星 NX500 相机的照片传输与遥控 App
+ * NXConnectForNX500 — Samsung NX500 photo transfer & remote control app
  * Copyright (C) 2026 Katsiy and contributors
- *
- * 本程序是自由软件：你可以依据 GNU Affero 通用公共许可证第 3 版
- * （或任何更新版本）的条款重新分发和/或修改它。
- * 本程序按"有用"的目的分发，但不提供任何担保。
- * 详见随附的 LICENSE 文件，或 <https://www.gnu.org/licenses/>。
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -25,15 +20,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.nxwa.nxconnect.BuildConfig
 import com.nxwa.nxconnect.NxApp
 import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.data.CameraOverview
-import com.nxwa.nxconnect.net.CapdtmLabels
-import com.nxwa.nxconnect.net.NxCapdtmReader
-import com.nxwa.nxconnect.data.NxNetworkFacts
 import com.nxwa.nxconnect.databinding.ActivityMainBinding
+import com.nxwa.nxconnect.lut.NxLutRepo
 import com.nxwa.nxconnect.net.CameraDiscovery
+import com.nxwa.nxconnect.net.CameraMode
+import com.nxwa.nxconnect.net.NetworkBinder
 import com.nxwa.nxconnect.net.NxCamera
+import com.nxwa.nxconnect.net.NxCapdtmReader
 import com.nxwa.nxconnect.net.NxShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,10 +40,12 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
+    private var capdtmReader: NxCapdtmReader? = null
+    private var capdtmRowsShown = false
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { /* 拒绝也不影响核心功能 */ }
+    ) { /* optional */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,18 +53,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         b.helpText.text = getString(R.string.help_text)
-        b.versionLine.text = buildString {
-            append("v").append(com.nxwa.nxconnect.BuildConfig.VERSION_NAME)
-            append(" · ").append(com.nxwa.nxconnect.BuildConfig.BUILD_STAMP)
-        }
+        b.versionLine.text = "v${BuildConfig.VERSION_NAME}"
         b.deviceLine.text = getString(
             R.string.local_ip_label,
-            com.nxwa.nxconnect.net.NetworkBinder.localIpv4(this)
-                ?: getString(R.string.local_ip_unavailable),
+            NetworkBinder.localIpv4(this) ?: getString(R.string.local_ip_unavailable),
         )
 
-        // 系统栏适配：与其它页面统一用「根布局吃系统 inset」的做法。
-        // 原来用 padTop(header)，该写法在遥控页被用户实测确认内容会被状态栏挡住。
         EdgeToEdge.setup(this)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
             val top = insets.getInsets(
@@ -80,7 +74,6 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(b.root)
         EdgeToEdge.padBottom(findViewById(R.id.scroll), extraDp = 8)
 
-        // 恢复上次连接的 IP 与端口
         val prefs = getSharedPreferences("nx", MODE_PRIVATE)
         prefs.getString("last_ip", null)?.let { b.ipInput.setText(it) }
         val savedDaemonPort = prefs.getInt("daemon_port", NxCamera.PORT)
@@ -122,22 +115,18 @@ class MainActivity : AppCompatActivity() {
         b.btnRemote.setOnClickListener {
             startActivity(Intent(this, RemoteActivity::class.java))
         }
+        b.btnLut.setOnClickListener {
+            startActivity(Intent(this, LutActivity::class.java))
+        }
         b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
 
         askNotificationPermission()
         showCrashReportIfAny()
     }
 
-    /**
-     * 上次会话崩溃过就把记录弹出来。
-     *
-     * 背景：真机出现过"切低画质 → UI 卡 1 秒 → 直接返回上一级、连接中断"，
-     * 那是进程崩溃。用户不方便连数据线取 logcat，所以让 App 自己把崩溃摊在屏幕上，
-     * 截图即可反馈。
-     */
     private fun showCrashReportIfAny() {
         val report = com.nxwa.nxconnect.CrashLog.readLast(this) ?: return
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.crash_dialog_title)
             .setMessage(
                 getString(R.string.crash_dialog_intro) +
@@ -174,7 +163,6 @@ class MainActivity : AppCompatActivity() {
     private fun status(text: String, colorRes: Int = R.color.nx_text_dim) {
         b.statusLine.text = text
         b.statusLine.setTextColor(ContextCompat.getColor(this, colorRes))
-        // 状态点跟着变色，一眼能看出连接状态
         val dotColor = when (colorRes) {
             R.color.nx_ok -> R.color.nx_ok
             R.color.nx_warn -> R.color.nx_warn
@@ -188,14 +176,25 @@ class MainActivity : AppCompatActivity() {
         val connected = NxApp.isConnected
         b.actionRow.visibility = if (connected) View.VISIBLE else View.GONE
         b.infoCard.visibility = if (connected) View.VISIBLE else View.GONE
+        b.btnDisconnect.visibility = if (connected) View.VISIBLE else View.GONE
         setHelpExpanded(!connected)
         if (connected) {
             status(getString(R.string.status_connected_ip, NxApp.cameraIp ?: ""), R.color.nx_ok)
             loadOverview(autoSyncTime = true)
+            probeMetolLutSupport()
         } else {
             status(getString(R.string.status_not_connected))
             b.infoTable.removeAllViews()
-            b.infoNotes.text = ""
+            b.infoNotes.visibility = View.GONE
+            b.infoDivider.visibility = View.GONE
+        }
+    }
+
+    private fun probeMetolLutSupport() {
+        val ip = NxApp.cameraIp ?: return
+        lifecycleScope.launch {
+            val supported = NxLutRepo.isSupported(ip)
+            b.btnLut.visibility = if (supported) View.VISIBLE else View.GONE
         }
     }
 
@@ -211,24 +210,10 @@ class MainActivity : AppCompatActivity() {
         b.helpToggle.setText(if (expanded) R.string.how_to_collapse else R.string.how_to_expand)
     }
 
-    /**
-     * 读取并展示相机概览。
-     *
-     * @param autoSyncTime 连接后自动同步一次相机时间（只在偏差 > 60 秒时才真的写）。
-     *   相机时钟实测停在 2015 年，不同步的话照片时间戳全是错的。
-     */
-    /** 直读拍摄参数用的 shell 连接（SSH 22 优先，自动回退 Telnet 23；拿不到就一直是 null） */
-    private var capdtmReader: NxCapdtmReader? = null
-
-    /** 参数行是否已追加过，避免重复 */
-    private var capdtmRowsShown = false
-
     private fun loadOverview(autoSyncTime: Boolean) {
         val cam = NxApp.camera ?: return
         val ip = NxApp.cameraIp ?: return
-        // 读取中：先清空表格并显示一行提示
         b.infoTable.removeAllViews()
-        b.infoNotes.text = getString(R.string.status_reading_info)
         lifecycleScope.launch {
             val overview = cam.readOverview(ip)
             renderOverview(overview)
@@ -238,7 +223,6 @@ class MainActivity : AppCompatActivity() {
                 syncCameraTime(manual = false)
             }
 
-            // SSH/Telnet 可用时再补一层"直读参数"，失败静默
             capdtmRowsShown = false
             if (overview.shellAvailable) loadCapdtmParams()
         }
@@ -257,7 +241,7 @@ class MainActivity : AppCompatActivity() {
             add(
                 getString(R.string.info_battery) to buildString {
                     append(batteryText)
-                    if (chargingText.isNotEmpty()) append(" (").append(chargingText).append(")")
+                    if (chargingText.isNotEmpty()) append(" · ").append(chargingText)
                 },
             )
             o.mode?.takeIf { it != "UNKNOWN" }?.let { add(getString(R.string.info_mode) to it) }
@@ -277,18 +261,15 @@ class MainActivity : AppCompatActivity() {
                     ),
                 )
             }
-            o.uptime?.let { add(getString(R.string.info_uptime) to it) }
             o.shellTransportText?.let { add(getString(R.string.info_shell_transport) to it) }
-            o.mac?.let { add(getString(R.string.info_mac) to it) }
         }
 
         b.infoTable.removeAllViews()
         for ((label, value) in rows) addInfoRow(label, value)
 
-        val hasNotes = o.notes.isNotEmpty()
-        b.infoDivider.visibility = if (hasNotes) View.VISIBLE else View.GONE
-        b.infoNotes.visibility = if (hasNotes) View.VISIBLE else View.GONE
-        b.infoNotes.text = if (hasNotes) o.notes.joinToString("\n") { "· $it" } else ""
+        // Keep overview crisp: omit verbose hardware disclaimer footnotes
+        b.infoDivider.visibility = View.GONE
+        b.infoNotes.visibility = View.GONE
 
         if (o.timeNeedsSync && driftText != null) {
             b.btnSyncTime.text = getString(R.string.sync_time_with_drift_fmt, driftText)
@@ -297,7 +278,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 往信息表里追加一行「标签 → 值」 */
     private fun addInfoRow(label: String, value: String) {
         val row = android.widget.TableRow(this).apply {
             layoutParams = android.widget.TableLayout.LayoutParams(
@@ -310,7 +290,7 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface_variant))
-                setPadding(0, dp(7), dp(12), dp(7))
+                setPadding(0, dp(6), dp(14), dp(6))
             },
         )
         row.addView(
@@ -319,29 +299,18 @@ class MainActivity : AppCompatActivity() {
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface))
                 setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(7), 0, dp(7))
+                setPadding(0, dp(6), 0, dp(6))
             },
         )
         b.infoTable.addView(row)
     }
 
-    /**
-     * 通过 SSH（22）/ Telnet（23）直读拍摄参数并追加到信息表。
-     *
-     * 这是**可选能力**：原厂固件没有 shell，只有装了相机端组件（Metol / NX-KS 等）才有。
-     * 拿不到就静默跳过，界面上不会出现任何错误提示 —— 少显示几行，而不是报错。
-     *
-     * 读到的值是相机给的**确切枚举名**（`ISO_100` / `WB_AUTO` …），不需要换算，
-     * 这是它比"镜像屏幕自己看"可靠的地方。
-     */
     private fun loadCapdtmParams() {
         val ip = NxApp.cameraIp ?: return
         val reader = capdtmReader ?: NxCapdtmReader(ip).also { capdtmReader = it }
         lifecycleScope.launch {
             val params = reader.read() ?: return@launch
-            if (params.isEmpty) return@launch
-            // 已经渲染过一轮，这里只**追加**，不重建整张表（避免闪烁）
-            if (capdtmRowsShown) return@launch
+            if (params.isEmpty || capdtmRowsShown) return@launch
             capdtmRowsShown = true
             params.iso?.let { addInfoRow(getString(R.string.info_iso), UiLabels.iso(this@MainActivity, it)) }
             params.whiteBalance?.let { addInfoRow(getString(R.string.info_wb), UiLabels.whiteBalance(this@MainActivity, it)) }
@@ -354,7 +323,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 页面销毁时断开 shell 连接，避免残留会话占着相机端槽位 */
     override fun onDestroy() {
         capdtmReader?.disconnect()
         capdtmReader = null
@@ -363,7 +331,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (resources.displayMetrics.density * v).toInt()
 
-    /** 同步相机时间（用手机当前本地时间） */
     private fun syncCameraTime(manual: Boolean) {
         val ip = NxApp.cameraIp ?: return
         if (!manual && !NxApp.isConnected) return
@@ -374,7 +341,6 @@ class MainActivity : AppCompatActivity() {
             if (ok) {
                 NxApp.log("相机时间同步成功：$msg")
                 toast(getString(R.string.sync_time_success_fmt, msg))
-                // 同步后重读一次，刷新偏差显示
                 NxApp.camera?.let { cam -> renderOverview(cam.readOverview(ip)) }
             } else {
                 NxApp.log("相机时间同步失败：$msg")
@@ -424,10 +390,9 @@ class MainActivity : AppCompatActivity() {
         setBusy(true, getString(R.string.connecting_fmt, ip))
         lifecycleScope.launch {
             try {
-                // 先绑网络，再验证 daemon 是否在线
                 withContext(Dispatchers.IO) {
-                    com.nxwa.nxconnect.net.NetworkBinder.candidateNetworks(this@MainActivity)
-                        .firstOrNull()?.let { com.nxwa.nxconnect.net.NetworkBinder.bindTo(it) }
+                    NetworkBinder.candidateNetworks(this@MainActivity)
+                        .firstOrNull()?.let { NetworkBinder.bindTo(it) }
                 }
                 val cam = NxCamera(ip, daemonPort, cgiPort)
                 val verify = CameraDiscovery.verify(ip, ctx = this@MainActivity)
@@ -440,11 +405,7 @@ class MainActivity : AppCompatActivity() {
                             .putInt("cgi_port", cgiPort)
                             .apply()
                         val info = verify.info
-                        val detail = listOfNotNull(
-                            info.model?.let { "${getString(R.string.info_model)} $it" },
-                            info.firmware?.let { "${getString(R.string.info_firmware)} $it" },
-                            info.mac?.let { "${getString(R.string.info_mac)} $it" },
-                        ).joinToString(" · ")
+                        val detail = listOfNotNull(info.model, info.firmware).joinToString(" · ")
                         val connectedText = if (detail.isNotEmpty()) {
                             getString(R.string.status_connected_fmt, ip, detail)
                         } else {
@@ -453,13 +414,10 @@ class MainActivity : AppCompatActivity() {
                         status(connectedText, R.color.nx_ok)
                         refreshConnectedUi()
 
-                        // 运行期能力探测：装了 mod 才是完全体，缺 8080 则只能列目录+下原图
                         val caps = withContext(Dispatchers.IO) { cam.detectCapabilities() }
-                        status(
-                            UiLabels.capabilitiesSummary(this@MainActivity, caps),
-                            if (caps.mode == com.nxwa.nxconnect.net.CameraMode.FULL_MOD) R.color.nx_ok else R.color.nx_warn,
-                        )
-                        caps.notes.forEach { NxApp.log("能力探测：$it") }
+                        if (caps.mode != CameraMode.FULL_MOD) {
+                            status(UiLabels.capabilitiesSummary(this@MainActivity, caps), R.color.nx_warn)
+                        }
                     }
 
                     is CameraDiscovery.Result.CameraWithoutDaemon -> {
@@ -479,5 +437,5 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 }

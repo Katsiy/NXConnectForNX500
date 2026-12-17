@@ -23,6 +23,7 @@ import android.view.View
 import com.nxwa.nxconnect.NxApp
 import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.media.Nv12Decoder
+import com.nxwa.nxconnect.net.NxHttp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -37,9 +40,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * NV12 实时取景底图，继续复用已有 Nv12Decoder。
- * 每路最多一个请求；画质和请求起点间隔可在运行时改变，不 stop/start。
- * 正常模式保留原来的 40ms 下限；叠加模式由 Activity 设置低画质和 500ms 下限。
+ * 高性能 NV12 实时取景视图：双线程零分配流水线 + 双缓冲 Bitmap。
+ *
+ * 管线架构：
+ *  - **Fetch 协程（IO）**：复用双 `ReusableBuffer` 零分配直读 HTTP Keep-Alive 帧流，
+ *    读完立即把缓冲推给解码端并发起下一帧请求，网络传输与解码完全并行。
+ *  - **Decode 协程（Default）**：按 2×2 无分支快路径解码（低画质直接输出 360×240 原生半分辨率，
+ *    由 GPU 双线性平滑放大，减少 75% CPU 计算与像素拷贝），写入后台 Bitmap 后原子切换指针。
+ *  - **主线程 `onDraw`**：只做单次硬件加速 `canvas.drawBitmap`，无像素拷贝、零阻塞。
  */
 class LiveViewView @JvmOverloads constructor(
     context: Context,
@@ -49,22 +57,19 @@ class LiveViewView @JvmOverloads constructor(
 
     companion object {
         private const val MAX_CONSECUTIVE_FAILURES = 6
-
-        /** 叠加层帧尺寸的默认值（NX500 规格）；实际值由机型档案覆盖。 */
         private const val DEFAULT_OSD_W = 720
         private const val DEFAULT_OSD_H = 480
     }
 
+    private data class RawFrame(
+        val buffer: NxHttp.ReusableBuffer,
+        val length: Int,
+        val lowRequested: Boolean,
+    )
+
     @Volatile
     var lowQuality: Boolean = false
 
-    /**
-     * 叠加层（OSD）的帧尺寸，用于判断取景与叠加层是否同比例。
-     *
-     * NX1/NX500 是 720×480（3:2），NX300 是 800×480（5:3）。
-     * 由 RemoteActivity 按机型档案设置；不设则按 NX500 处理。
-     * 二者比例不同时叠加会被禁用 —— 宁可不出叠加，也不要把画面拉歪。
-     */
     var osdFrameW: Int = DEFAULT_OSD_W
         set(value) {
             if (value <= 0 || value == field) return
@@ -79,9 +84,9 @@ class LiveViewView @JvmOverloads constructor(
             updateViewport()
         }
 
-    /** 请求起点的最小间隔，是限速上限而非保证帧率；已有请求从不因调速而取消。 */
+    /** 请求起点的最小间隔；正常模式为 0ms（释放相机硬件帧率上限），叠加模式按需轻度节流。 */
     @Volatile
-    var minFrameIntervalMs: Long = 40L
+    var minFrameIntervalMs: Long = 0L
         set(value) {
             require(value >= 0L)
             field = value
@@ -90,7 +95,6 @@ class LiveViewView @JvmOverloads constructor(
     var onStatus: ((String) -> Unit)? = null
     var onStopped: ((String) -> Unit)? = null
 
-    /** 坐标属于本 View；兄弟 OsdView 使用相同布局尺寸和位置。回调始终在 Main。 */
     var onViewportChanged: ((RectF, Boolean) -> Unit)? = null
         set(value) {
             field = value
@@ -99,126 +103,213 @@ class LiveViewView @JvmOverloads constructor(
 
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
-    private var bitmap: Bitmap? = null
-    private var pixels: IntArray? = null
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    @Volatile
+    private var frontBitmap: Bitmap? = null
+
+    @Volatile
+    private var displaySourceW: Int = 0
+
+    @Volatile
+    private var displaySourceH: Int = 0
+
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val destination = RectF()
 
     val isRunning: Boolean get() = job?.isActive == true
 
-    /**
-     * 最近一次统计出的取景帧率。
-     *
-     * 用途：叠加模式下需要**同时**看到取景和 OSD 两路各自的真实帧率，
-     * 才能判断帧率是被限速器卡住还是真的慢。
-     * 只在帧循环所在的 Main 线程写入/读取。
-     */
     var liveFps: Double = 0.0
         private set
+
+    /** 截取当前取景帧副本（可供 LUT 预览使用）。 */
+    fun captureCurrentFrame(): Bitmap? {
+        val bmp = frontBitmap ?: return null
+        if (bmp.isRecycled) return null
+        return runCatching { bmp.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+    }
 
     fun start() {
         if (isRunning) return
         val previous = job
         job = scope.launch {
-            // cancel 不代表阻塞 HTTP 已返回；重启本路前等旧请求退出。
             previous?.join()
-            var frames = 0
-            var lastFpsAt = SystemClock.elapsedRealtime()
-            var failures = 0
-            var waitingForData = false
             val camera = NxApp.camera
             if (camera == null) {
                 stop(context.getString(R.string.lv_not_connected))
                 return@launch
             }
+
+            // 双缓冲池：2 个 ReusableBuffer 在 Fetch 与 Decode 之间循环流转，零大对象分配
+            val freeBuffers = Channel<NxHttp.ReusableBuffer>(2)
+            freeBuffers.trySend(NxHttp.ReusableBuffer(520 * 1024))
+            freeBuffers.trySend(NxHttp.ReusableBuffer(520 * 1024))
+            val filledFrames = Channel<RawFrame>(1)
+
             try {
-                while (isActive) {
-                    check(NxApp.camera === camera) { "相机连接已改变，请重新开启取景" }
-                    val started = SystemClock.elapsedRealtime()
-                    val wantLow = lowQuality
-                    val data = try {
-                        withContext(Dispatchers.IO) { camera.liveView(low = wantLow) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        failures++
-                        val reason = context.getString(R.string.lv_request_failed_fmt, e.message ?: e.javaClass.simpleName)
-                        if (failures >= MAX_CONSECUTIVE_FAILURES) {
-                            stop(reason)
-                            return@launch
-                        }
-                        onStatus?.invoke(context.getString(R.string.lv_retrying_fmt, "$failures/$MAX_CONSECUTIVE_FAILURES"))
-                        NxApp.log(reason)
-                        pace(started, 300L)
-                        continue
-                    }
-                    coroutineContext.ensureActive()
-                    check(NxApp.camera === camera) { "相机连接已改变，请重新开启取景" }
+                coroutineScope {
+                    // ---- 1) 解码与双缓冲绘制协程（后台 Default 线程） ----
+                    val decodeJob = launch(Dispatchers.Default) {
+                        var pixelBuf: IntArray? = null
+                        var backBitmap: Bitmap? = null
+                        var frames = 0
+                        var lastFpsAt = SystemClock.elapsedRealtime()
+                        var firstFrame = true
+                        var decodeFailures = 0
 
-                    if (data.isEmpty()) {
-                        // 出流时偶发空体、空转时稳定空体，均不是网络/解码失败。
-                        failures = 0
-                        waitingForData = true
-                        onStatus?.invoke(context.getString(R.string.lv_unavailable))
-                        pace(started, 300L)
-                        continue
-                    }
-                    val decoded = withContext(Dispatchers.Default) {
-                        Nv12Decoder.decode(data, pixels)
-                    }
-                    if (decoded == null) {
-                        failures++
-                        val reason = context.getString(R.string.lv_unrecognized_frame, "${data.size} B")
-                        if (failures >= MAX_CONSECUTIVE_FAILURES) {
-                            stop(reason)
-                            return@launch
-                        }
-                        onStatus?.invoke(reason)
-                        pace(started, 200L)
-                        continue
-                    }
-                    failures = 0
-                    pixels = decoded.pixels
-                    val old = bitmap
-                    val needNew = old == null || old.isRecycled ||
-                        old.width != decoded.width || old.height != decoded.height
-                    val bmp = if (needNew) {
-                        // 旧 Bitmap 可能仍被硬件 display list 使用，不立即 recycle。
-                        Bitmap.createBitmap(decoded.width, decoded.height, Bitmap.Config.ARGB_8888)
-                            .apply { density = Bitmap.DENSITY_NONE }
-                            .also { bitmap = it }
-                    } else {
-                        checkNotNull(old)
-                    }
-                    bmp.setPixels(decoded.pixels, 0, decoded.width, 0, 0, decoded.width, decoded.height)
-                    if (needNew) updateViewport()
-                    invalidate()
+                        for (raw in filledFrames) {
+                            val decoded = try {
+                                Nv12Decoder.decodeFast(raw.buffer.data, raw.length, pixelBuf)
+                            } finally {
+                                // 解码完成（或失败）立即归还字节缓冲给网络协程
+                                freeBuffers.trySend(raw.buffer)
+                            }
 
-                    frames++
-                    val now = SystemClock.elapsedRealtime()
-                    val window = now - lastFpsAt
-                    if (needNew || waitingForData || window >= 1500L) {
-                        val fps = frames * 1000.0 / window.coerceAtLeast(1L)
-                        liveFps = fps
-                        val q = context.getString(if (wantLow) R.string.quality_lq else R.string.quality_hq)
-                        onStatus?.invoke("${decoded.width}×${decoded.height} · $q · " +
-                            String.format(Locale.US, "%.1ffps", fps))
-                        frames = 0
-                        lastFpsAt = now
-                        waitingForData = false
+                            if (decoded == null) {
+                                decodeFailures++
+                                val reason = context.getString(R.string.lv_unrecognized_frame, "${raw.length} B")
+                                if (decodeFailures >= MAX_CONSECUTIVE_FAILURES) {
+                                    withContext(Dispatchers.Main.immediate) { stop(reason) }
+                                    break
+                                }
+                                withContext(Dispatchers.Main.immediate) { onStatus?.invoke(reason) }
+                                continue
+                            }
+
+                            decodeFailures = 0
+                            pixelBuf = decoded.pixels
+
+                            val bw = decoded.bitmapWidth
+                            val bh = decoded.bitmapHeight
+                            val curBack = backBitmap
+                            val targetBmp = if (curBack == null || curBack.isRecycled ||
+                                curBack.width != bw || curBack.height != bh || curBack === frontBitmap
+                            ) {
+                                Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+                                    .apply { density = Bitmap.DENSITY_NONE }
+                            } else {
+                                curBack
+                            }
+
+                            targetBmp.setPixels(decoded.pixels, 0, bw, 0, 0, bw, bh)
+
+                            val prevFront = frontBitmap
+                            val geomChanged = displaySourceW != decoded.displayWidth ||
+                                displaySourceH != decoded.displayHeight
+                            displaySourceW = decoded.displayWidth
+                            displaySourceH = decoded.displayHeight
+
+                            // 原子交换前后台 Bitmap，主线程直接绘制新帧
+                            frontBitmap = targetBmp
+                            backBitmap = if (prevFront != null && !prevFront.isRecycled &&
+                                prevFront.width == bw && prevFront.height == bh && prevFront !== targetBmp
+                            ) {
+                                prevFront
+                            } else {
+                                null
+                            }
+
+                            if (geomChanged) {
+                                withContext(Dispatchers.Main.immediate) { updateViewport() }
+                            }
+                            postInvalidate()
+
+                            frames++
+                            val now = SystemClock.elapsedRealtime()
+                            val window = now - lastFpsAt
+                            if (firstFrame || geomChanged || window >= 1000L) {
+                                val fps = frames * 1000.0 / window.coerceAtLeast(1L)
+                                val q = context.getString(
+                                    if (decoded.spec.low) R.string.quality_lq else R.string.quality_hq,
+                                )
+                                val status = "$q · " + String.format(Locale.US, "%.1f fps", fps)
+                                withContext(Dispatchers.Main.immediate) {
+                                    liveFps = fps
+                                    onStatus?.invoke(status)
+                                }
+                                frames = 0
+                                lastFpsAt = now
+                                firstFrame = false
+                            }
+                        }
                     }
-                    pace(started)
+
+                    // ---- 2) 网络拉帧协程（IO 线程，全速流水线） ----
+                    val fetchJob = launch(Dispatchers.IO) {
+                        var failures = 0
+                        try {
+                            while (isActive) {
+                                check(NxApp.camera === camera) { "Camera connection changed" }
+                                val started = SystemClock.elapsedRealtime()
+                                val wantLow = lowQuality
+                                val buf = freeBuffers.receive()
+                                val len = try {
+                                    camera.liveViewInto(low = wantLow, target = buf)
+                                } catch (e: CancellationException) {
+                                    freeBuffers.trySend(buf)
+                                    throw e
+                                } catch (e: Exception) {
+                                    freeBuffers.trySend(buf)
+                                    failures++
+                                    val reason = context.getString(
+                                        R.string.lv_request_failed_fmt,
+                                        e.message ?: e.javaClass.simpleName,
+                                    )
+                                    if (failures >= MAX_CONSECUTIVE_FAILURES) {
+                                        withContext(Dispatchers.Main.immediate) { stop(reason) }
+                                        break
+                                    }
+                                    withContext(Dispatchers.Main.immediate) {
+                                        onStatus?.invoke(
+                                            context.getString(
+                                                R.string.lv_retrying_fmt,
+                                                "$failures/$MAX_CONSECUTIVE_FAILURES",
+                                            ),
+                                        )
+                                    }
+                                    NxApp.log(reason)
+                                    pace(started, 250L)
+                                    continue
+                                }
+
+                                coroutineContext.ensureActive()
+                                check(NxApp.camera === camera) { "Camera connection changed" }
+
+                                if (len <= 0) {
+                                    freeBuffers.trySend(buf)
+                                    failures = 0
+                                    withContext(Dispatchers.Main.immediate) {
+                                        onStatus?.invoke(context.getString(R.string.lv_unavailable))
+                                    }
+                                    pace(started, 250L)
+                                    continue
+                                }
+
+                                failures = 0
+                                // 若解码端积压了上一帧，丢弃旧帧保持最低延迟，并归还其缓冲
+                                val stale = filledFrames.tryReceive().getOrNull()
+                                if (stale != null) freeBuffers.trySend(stale.buffer)
+                                filledFrames.send(RawFrame(buf, len, wantLow))
+                                pace(started)
+                            }
+                        } finally {
+                            filledFrames.close()
+                        }
+                    }
+
+                    fetchJob.join()
+                    decodeJob.join()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 NxApp.log("取景线程异常：${t.javaClass.simpleName}: ${t.message}")
-                try {
-                    com.nxwa.nxconnect.CrashLog.record(NxApp.ctx(), "LiveViewView 取景循环", t)
-                } catch (ignored: Throwable) {
-                    // 记录失败也不能再次抛出。
+                runCatching {
+                    com.nxwa.nxconnect.CrashLog.record(NxApp.ctx(), "LiveViewView", t)
                 }
                 stop(context.getString(R.string.lv_stopped_error_fmt, t.javaClass.simpleName))
+            } finally {
+                filledFrames.close()
+                freeBuffers.close()
             }
         }
     }
@@ -230,7 +321,6 @@ class LiveViewView @JvmOverloads constructor(
 
     fun stop(reason: String? = null) {
         job?.cancel()
-        // 保留 Job，供下一次 start / stopAndJoin 等待阻塞请求退出。
         if (reason != null) onStopped?.invoke(reason)
     }
 
@@ -242,8 +332,8 @@ class LiveViewView @JvmOverloads constructor(
     }
 
     private fun updateViewport() {
-        val sourceW = bitmap?.width ?: osdFrameW
-        val sourceH = bitmap?.height ?: osdFrameH
+        val sourceW = if (displaySourceW > 0) displaySourceW else osdFrameW
+        val sourceH = if (displaySourceH > 0) displaySourceH else osdFrameH
         val availableW = width - paddingLeft - paddingRight
         val availableH = height - paddingTop - paddingBottom
         if (availableW <= 0 || availableH <= 0) {
@@ -256,7 +346,6 @@ class LiveViewView @JvmOverloads constructor(
             val top = paddingTop + (availableH - h) / 2f
             destination.set(left, top, left + w, top + h)
         }
-        // 附件还提到 720×404 等取景尺寸，其与 OSD 的坐标关系未验证，不能擅自拉伸。
         val compatible = sourceW.toLong() * osdFrameH == sourceH.toLong() * osdFrameW
         onViewportChanged?.invoke(RectF(destination), compatible)
     }
@@ -274,15 +363,16 @@ class LiveViewView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.BLACK)
-        val bmp = bitmap ?: return
-        if (!bmp.isRecycled && !destination.isEmpty) canvas.drawBitmap(bmp, null, destination, paint)
+        val bmp = frontBitmap ?: return
+        if (!bmp.isRecycled && !destination.isEmpty) {
+            canvas.drawBitmap(bmp, null, destination, paint)
+        }
     }
 
     override fun onDetachedFromWindow() {
         stop()
         scope.cancel()
-        bitmap = null // 硬件 Canvas 可能仍持有旧图，交给 GC。
-        pixels = null
+        frontBitmap = null
         super.onDetachedFromWindow()
     }
 }

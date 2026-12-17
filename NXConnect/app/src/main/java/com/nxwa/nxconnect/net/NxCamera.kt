@@ -294,6 +294,12 @@ class NxCamera(
         NxHttp.getBytesStrict("$baseUrl$path", LIVEVIEW_TIMEOUT_MS, binder, keepAlive = true)
     }
 
+    /** 零分配取景读取，直接写入复用缓冲区 [target] 并返回实际读取字节数。 */
+    suspend fun liveViewInto(low: Boolean, target: NxHttp.ReusableBuffer): Int = liveViewRequestMutex.withLock {
+        val path = if (low) "/api/v1/liveview/get_low" else "/api/v1/liveview/get"
+        NxHttp.getBytesInto("$baseUrl$path", target, LIVEVIEW_TIMEOUT_MS, binder, keepAlive = true)
+    }
+
     /**
      * OSD 是唯一的 POST 接口。
      *

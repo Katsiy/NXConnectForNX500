@@ -165,6 +165,70 @@ object NxHttp {
      * 改成 64 KB 分块：518 KB 只需 8 次读取，且不必像 `readBytes()` 那样
      * 先按 contentLength 预分配再反复扩容。
      */
+    /** 可复用的字节缓冲，供取景流零分配直读 */
+    class ReusableBuffer(initialCapacity: Int = INITIAL_BODY_BYTES) {
+        var data: ByteArray = ByteArray(initialCapacity)
+            private set
+        var length: Int = 0
+            internal set
+
+        internal fun ensureCapacity(minCap: Int) {
+            if (data.size >= minCap) return
+            var newCap = data.size.coerceAtLeast(64 * 1024)
+            while (newCap < minCap) newCap = newCap shl 1
+            data = data.copyOf(newCap)
+        }
+    }
+
+    /**
+     * 零分配严格读取到复用缓冲区 [target]：
+     * 避开 `ByteArrayOutputStream` 扩容与 `toByteArray()` 二次拷贝，减少高频取景时的 GC 抖动。
+     */
+    suspend fun getBytesInto(
+        url: String,
+        target: ReusableBuffer,
+        timeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+        binder: HttpBinder = HttpBinder.None,
+        keepAlive: Boolean = true,
+    ): Int = withContext(Dispatchers.IO) {
+        val conn = open(url, timeoutMs, binder, keepAlive)
+        var fullyRead = false
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val hint = if (code == 404) {
+                    "端点不存在——相机端可能没装 mod，或不在拍摄模式"
+                } else {
+                    "相机返回 HTTP $code"
+                }
+                throw NxException("$hint：$url")
+            }
+            val expectedLen = conn.contentLength
+            if (expectedLen > 0) target.ensureCapacity(expectedLen)
+            var total = 0
+            conn.inputStream.use { input ->
+                while (true) {
+                    if (total >= target.data.size) {
+                        target.ensureCapacity(total + READ_CHUNK_BYTES)
+                    }
+                    val want = minOf(READ_CHUNK_BYTES, target.data.size - total)
+                    val n = input.read(target.data, total, want)
+                    if (n < 0) break
+                    total += n
+                }
+            }
+            target.length = total
+            fullyRead = true
+            total
+        } catch (e: NxException) {
+            throw e
+        } catch (e: IOException) {
+            throw NxException("请求失败：$url（${e.message}）", e)
+        } finally {
+            if (!keepAlive || !fullyRead) conn.disconnect()
+        }
+    }
+
     private fun readAllBuffered(stream: java.io.InputStream?): ByteArray {
         if (stream == null) return ByteArray(0)
         val out = java.io.ByteArrayOutputStream(INITIAL_BODY_BYTES)

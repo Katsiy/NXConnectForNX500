@@ -158,6 +158,81 @@ class NxSsh(
         }
     }
 
+    /**
+     * 执行命令并读取原始二进制 stdout（不做 UTF-8 解码与 NUL 剔除），可选通过 stdin 发送二进制数据。
+     * 用于向相机读写 19,712 B LUT 槽表等二进制文件（Dropbear 不一定启用 SFTP 子系统，exec 管道通用可靠）。
+     */
+    @Throws(IOException::class)
+    fun execBytes(
+        command: String,
+        stdin: ByteArray? = null,
+        timeoutMs: Int = 15_000,
+    ): ByteArray = synchronized(lock) {
+        require(!command.contains('\n')) { "命令不能含换行" }
+        val s = session
+        if (!isConnected || s == null) throw IOException("SSH 未连接")
+
+        var channel: ChannelExec? = null
+        try {
+            channel = s.openChannel("exec") as ChannelExec
+            channel.setCommand(command)
+            val errBuf = ByteArrayOutputStream()
+            channel.setErrStream(errBuf)
+            val stdout = channel.inputStream
+            val outPipe = if (stdin != null) channel.outputStream else null
+            if (stdin == null) channel.inputStream = null
+
+            channel.connect(timeoutMs.coerceAtMost(connectTimeoutMs))
+
+            if (stdin != null && outPipe != null) {
+                outPipe.write(stdin)
+                outPipe.flush()
+                outPipe.close()
+            }
+
+            val outBuf = ByteArrayOutputStream(maxOf(4096, stdin?.size ?: 4096))
+            val chunk = ByteArray(16 * 1024)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (true) {
+                while (stdout.available() > 0) {
+                    val toRead = minOf(chunk.size, stdout.available())
+                    val n = stdout.read(chunk, 0, toRead)
+                    if (n <= 0) break
+                    outBuf.write(chunk, 0, n)
+                }
+                if (channel.isClosed) {
+                    if (stdout.available() > 0) continue
+                    break
+                }
+                if (System.currentTimeMillis() >= deadline) {
+                    runCatching { channel.disconnect() }
+                    throw IOException("SSH 二进制传输超时：$command")
+                }
+                try {
+                    Thread.sleep(10L)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IOException("SSH 二进制传输被中断：$command")
+                }
+            }
+
+            val exit = channel.exitStatus
+            if (exit != 0 && exit != -1) {
+                val err = errBuf.toString(Charsets.UTF_8.name()).trim()
+                throw IOException("SSH 命令失败 (rc=$exit)：${err.ifEmpty { command }}")
+            }
+            return outBuf.toByteArray()
+        } catch (e: IOException) {
+            throw e
+        } catch (e: JSchException) {
+            throw IOException("SSH 二进制执行失败：${e.message ?: e.javaClass.simpleName}", e)
+        } catch (e: Exception) {
+            throw IOException("SSH 二进制执行异常：${e.message ?: e.javaClass.simpleName}", e)
+        } finally {
+            runCatching { channel?.disconnect() }
+        }
+    }
+
     override fun close() {
         closed = true
         val s = session

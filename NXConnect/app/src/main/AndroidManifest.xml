@@ -76,6 +76,11 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:parentActivityName=".ui.MainActivity" />
 
+        <activity
+            android:name=".ui.LutActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
         <service
             android:name=".transfer.DownloadService"
             android:exported="false"
