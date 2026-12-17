@@ -107,8 +107,8 @@ class RemoteActivity : AppCompatActivity() {
     private lateinit var markShootingButton: android.widget.Button
     private val osdWake = Channel<Unit>(Channel.CONFLATED)
     private var feedbackTicker: Job? = null
-    private var liveStatusText = "取景未启动"
-    private var osdStatusText = "等待首帧"
+    private var liveStatusText = ""
+    private var osdStatusText = ""
 
     private var previewNotice: String? = null
     private var overlayGeometryOk = true
@@ -119,9 +119,9 @@ class RemoteActivity : AppCompatActivity() {
     private enum class CameraUi { UNKNOWN, SHOOTING, MENU, PANEL }
     private var cameraUi = CameraUi.UNKNOWN
     private var menuDepth: Int? = null
-    private var stateBasis = "未识别"
+    private var stateBasis = ""
     private var shootingReference: String? = null
-    private var inputFeedback = "等待相机屏幕"
+    private var inputFeedback = ""
     private var inputSequence = 0L
     private val activeInputs = mutableSetOf<Long>()
     private var pendingInput: PendingInput? = null
@@ -176,10 +176,14 @@ class RemoteActivity : AppCompatActivity() {
         setContentView(b.root)
 
         if (!NxApp.isConnected) {
-            toast("尚未连接相机")
+            toast(getString(R.string.not_connected_camera))
             finish()
             return
         }
+        liveStatusText = getString(R.string.liveview_stopped_hint)
+        osdStatusText = getString(R.string.osd_waiting_first_frame)
+        stateBasis = getString(R.string.osd_basis_unknown)
+        inputFeedback = getString(R.string.osd_first_frame_hint)
 
         b.toolbar.setNavigationOnClickListener { finish() }
         // 标题带上版本号：遥控页是最常用来验证行为的地方，一眼确认装的是哪个包
@@ -235,7 +239,7 @@ class RemoteActivity : AppCompatActivity() {
             renderPreviewStatus()
         }
         b.liveView.onStopped = { reason ->
-            liveStatusText = "$reason（最后画面已保留）"
+            liveStatusText = getString(R.string.liveview_stopped_kept_fmt, reason)
             if (previewMode == PreviewMode.LIVE) previewMode = PreviewMode.OFF
             // OSD 可以继续显示菜单；底图故障不连带清空 OSD 或增量哈希。
             updatePreviewUi()
@@ -260,7 +264,7 @@ class RemoteActivity : AppCompatActivity() {
             NxApp.log("静音快门：" + if (silentMode) "开" else "关")
         }
 
-        b.btnPlayback.setOnClickListener { sendKey("播放/拍摄切换", KeyMap.PB) }
+        b.btnPlayback.setOnClickListener { sendKey(getString(R.string.key_toggle_pb), KeyMap.PB) }
 
         // 原来这里是一个 16 键的折叠面板（"更多按键"），实际几乎没人用，
         // 留着只占地方。改成三个真正常用的功能键直接铺在界面上。
@@ -291,8 +295,8 @@ class RemoteActivity : AppCompatActivity() {
         }
         previewContainer.addView(osdView, previewContainer.indexOfChild(b.liveView) + 1)
         osdSwitch = SwitchCompat(this).apply {
-            text = "相机屏幕镜像"
-            contentDescription = "把相机界面叠加在实时取景上"
+            text = getString(R.string.osd_overlay_title)
+            contentDescription = getString(R.string.osd_overlay_desc)
             setTextColor(ContextCompat.getColor(this@RemoteActivity, R.color.nx_on_surface))
             setPadding(0, dp(4), 0, dp(4))
         }
@@ -315,7 +319,7 @@ class RemoteActivity : AppCompatActivity() {
         val keys = listOf(KeyMap.UP, KeyMap.DOWN, KeyMap.LEFT, KeyMap.RIGHT,
             KeyMap.OK, KeyMap.MENU, KeyMap.FN)
         val definitions = keys.map { key -> KeyMap.GROUP_NAV.first { it.keysym == key } } +
-            KeyMap.KeyDef("返回", BACK_KEY)
+            KeyMap.KeyDef(getString(R.string.back), BACK_KEY)
         fillRows(osdNavigation, definitions, 4)
 
         val feedbackRow = LinearLayout(this).apply {
@@ -337,7 +341,7 @@ class RemoteActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         osdNavigation.addView(feedbackRow)
         markShootingButton = android.widget.Button(this).apply {
-            text = "标记当前为拍摄界面"
+            text = getString(R.string.osd_mark_shooting)
             isAllCaps = false
             textSize = 12f
             setOnClickListener { markShootingReference() }
@@ -367,7 +371,7 @@ class RemoteActivity : AppCompatActivity() {
     private fun toggleLive() {
         if (previewMode == PreviewMode.OVERLAY && !b.liveView.isRunning) {
             // 只重启失败的底图，不能因此重置正常 OSD 的画布和哈希。
-            liveStatusText = "取景重试中…"
+            liveStatusText = getString(R.string.liveview_retrying)
             configureLiveView()
             b.liveView.start()
             updatePreviewUi()
@@ -427,15 +431,15 @@ class RemoteActivity : AppCompatActivity() {
         b.btnQuality.setText(if (overlay || lowQuality) R.string.quality_lq else R.string.quality_hq)
         b.btnLive.setText(if (previewMode != PreviewMode.OFF && b.liveView.isRunning)
             R.string.liveview_stop else R.string.liveview_start)
-        if (overlay && !b.liveView.isRunning && !changingPreview) b.btnLive.text = "重试取景"
+        if (overlay && !b.liveView.isRunning && !changingPreview) b.btnLive.setText(R.string.liveview_retry)
     }
 
     private fun renderPreviewStatus() {
         if (!::osdView.isInitialized) return
         b.liveStatus.text = when {
             previewMode == PreviewMode.OVERLAY && !overlayGeometryOk ->
-                "$liveStatusText\n取景比例非 3:2，叠加暂不可用"
-            previewMode == PreviewMode.OVERLAY -> "$liveStatusText\n屏幕镜像 · $osdStatusText"
+                "$liveStatusText\n${getString(R.string.osd_aspect_unsupported)}"
+            previewMode == PreviewMode.OVERLAY -> "$liveStatusText\n${getString(R.string.osd_mirror_fmt, osdStatusText)}"
             previewNotice != null -> "$liveStatusText\n$previewNotice"
             else -> liveStatusText
         }
@@ -463,14 +467,14 @@ class RemoteActivity : AppCompatActivity() {
                 if (generation != previewGeneration) return@launch
                 if (osdJob === previousOsd) osdJob = null
                 if (target != PreviewMode.OFF) {
-                    if (!b.liveView.isRunning) liveStatusText = "取景启动中…"
+                    if (!b.liveView.isRunning) liveStatusText = getString(R.string.liveview_starting)
                     b.liveView.start() // 正在运行时直接返回，内部保证旧取景请求先退出。
                 }
                 when (target) {
                     PreviewMode.OVERLAY -> {
-                        val cam = NxApp.camera ?: error("相机未连接")
+                        val cam = NxApp.camera ?: error(getString(R.string.not_connected_camera))
                         osdView.reset()
-                        osdStatusText = "等待首帧"
+                        osdStatusText = getString(R.string.osd_waiting_first_frame)
                         startOsdLoop(cam, generation)
                         feedbackTicker = lifecycleScope.launch {
                             while (isActive && generation == previewGeneration) {
@@ -515,7 +519,7 @@ class RemoteActivity : AppCompatActivity() {
                     } catch (e: IOException) {
                         failures++
                         if (failures >= 6) throw e
-                        osdStatusText = "请求重试 $failures/6，保留上一帧"
+                        osdStatusText = getString(R.string.osd_retrying_fmt, "$failures/6")
                         renderPreviewStatus()
                         NxApp.log("OSD 请求重试 $failures/6：${e.message}")
                         delay(500L)
@@ -529,7 +533,7 @@ class RemoteActivity : AppCompatActivity() {
                     val requestMs = SystemClock.elapsedRealtime() - started
                     failures = 0
                     if (raw.isEmpty()) {
-                        osdStatusText = "暂不可用，等待相机出流"
+                        osdStatusText = getString(R.string.osd_unavailable)
                         renderPreviewStatus()
                         // 0 字节 != 合法的 12 字节零块帧；两者都不清空画布/哈希。
                         waitForOsdPoll(started, unavailable = true)
@@ -540,8 +544,8 @@ class RemoteActivity : AppCompatActivity() {
                     }
                     osdView.submitPrepared(prepared)
                     val count = prepared.changedBlockCount
-                    osdStatusText = if (count == 0) "已同步 · ${requestMs}ms"
-                        else "更新 $count 块 · ${requestMs}ms"
+                    osdStatusText = if (count == 0) getString(R.string.osd_synced_fmt, requestMs)
+                        else getString(R.string.osd_updated_tiles_fmt, count, requestMs)
                     observeOsdFrame(count, requestInputSequence, requestedAfterKeys)
                     renderPreviewStatus()
                     refreshOsdFeedback()
@@ -576,12 +580,13 @@ class RemoteActivity : AppCompatActivity() {
         }
         feedbackTicker?.cancel()
         previewMode = if (b.liveView.isRunning) PreviewMode.LIVE else PreviewMode.OFF
-        previewNotice = "相机屏幕已停止：${t.message ?: t.javaClass.simpleName}"
+        val notice = getString(R.string.osd_stopped_fmt, t.message ?: t.javaClass.simpleName)
+        previewNotice = notice
         resetUiTracking()
         configureLiveView()
         updatePreviewUi()
         renderPreviewStatus()
-        toast(previewNotice ?: "相机屏幕已停止")
+        toast(notice)
     }
 
     private fun stopPreviewForLifecycle() {
@@ -604,9 +609,9 @@ class RemoteActivity : AppCompatActivity() {
         activeInputs.clear()
         cameraUi = CameraUi.UNKNOWN
         menuDepth = null
-        stateBasis = "未识别"
+        stateBasis = getString(R.string.osd_basis_unknown)
         shootingReference = null
-        inputFeedback = "首帧可能需要约 0.6–0.8 秒"
+        inputFeedback = getString(R.string.osd_first_frame_hint)
         burstUntil = 0L
         osdRequestStartedAt = null
         while (osdWake.tryReceive().isSuccess) { /* 丢弃上一会话的唤醒事件。 */ }
@@ -641,7 +646,7 @@ class RemoteActivity : AppCompatActivity() {
             else -> { cameraUi = CameraUi.UNKNOWN; menuDepth = null }
         }
         if (overlapping) { cameraUi = CameraUi.UNKNOWN; menuDepth = null }
-        stateBasis = "按键推测，待画面"
+        stateBasis = getString(R.string.osd_basis_key_inferred)
         burstUntil = now + INPUT_OBSERVE_WINDOW_MS
         osdWake.trySend(Unit)
         configureLiveView()
@@ -659,13 +664,13 @@ class RemoteActivity : AppCompatActivity() {
             pending?.ambiguous = true
             cameraUi = CameraUi.UNKNOWN
             menuDepth = null
-            stateBasis = "有重叠按键，层级未知"
+            stateBasis = getString(R.string.osd_basis_overlapping)
         } else if (!succeeded) {
             pendingInput = null
             cameraUi = CameraUi.UNKNOWN
             menuDepth = null
-            stateBasis = "按键请求失败，结果未知"
-            inputFeedback = "“${input.label}”请求失败，未自动重发"
+            stateBasis = getString(R.string.osd_basis_key_failed)
+            inputFeedback = getString(R.string.osd_feedback_key_failed_fmt, input.label)
         } else {
             // 只表示现有 HTTP 调用已返回，绝不是相机已执行的确认。
             pending.acknowledgedAt = SystemClock.elapsedRealtime()
@@ -682,18 +687,18 @@ class RemoteActivity : AppCompatActivity() {
         val pending = pendingInput
         if (pending != null && current && pending.acknowledgedAt != null && changed > 0) {
             pendingInput = null
-            inputFeedback = "已发送「${pending.label}」，画面已更新（$changed 块）"
-            stateBasis = "按键推测；后续画面已更新"
+            inputFeedback = getString(R.string.osd_feedback_updated_fmt, pending.label, changed)
+            stateBasis = getString(R.string.osd_basis_updated)
             if (pending.ambiguous) {
                 cameraUi = CameraUi.UNKNOWN
                 menuDepth = null
-                stateBasis = "有重叠按键，层级未知"
+                stateBasis = getString(R.string.osd_basis_overlapping)
             }
         } else if (pending == null && changed >= 54) {
             // 半屏只是“可能换页”的启发式；外部操作/参数变化也会大量重绘。
             cameraUi = CameraUi.UNKNOWN
             menuDepth = null
-            stateBasis = "画面大幅变化，需重新识别"
+            stateBasis = getString(R.string.osd_basis_large_change)
         }
         // 唯一自动恢复：与用户刚才标记的完整拍摄画面服务端哈希逐项一致。
         // 不生成图像哈希，不把全黑帧、块数或 OK 次数当作页面分类器。
@@ -702,7 +707,7 @@ class RemoteActivity : AppCompatActivity() {
             shootingReference != null && osdView.hashsParam() == shootingReference) {
             cameraUi = CameraUi.SHOOTING
             menuDepth = 0
-            stateBasis = "与手动参考一致"
+            stateBasis = getString(R.string.osd_basis_matched_ref)
         }
         configureLiveView()
     }
@@ -714,8 +719,8 @@ class RemoteActivity : AppCompatActivity() {
         shootingReference = osdView.hashsParam()
         cameraUi = CameraUi.SHOOTING
         menuDepth = 0
-        stateBasis = "手动标记"
-        inputFeedback = "已记住当前拍摄画面；参数变化后可能需要重新标记"
+        stateBasis = getString(R.string.osd_basis_manual)
+        inputFeedback = getString(R.string.osd_baseline_saved)
         refreshOsdFeedback()
     }
 
@@ -730,19 +735,23 @@ class RemoteActivity : AppCompatActivity() {
                 pendingInput = null
                 cameraUi = CameraUi.UNKNOWN
                 menuDepth = null
-                stateBasis = "操作结果未确认"
-                inputFeedback = "发送「${pending.label}」后未见画面变化"
+                stateBasis = getString(R.string.osd_basis_unconfirmed)
+                inputFeedback = getString(R.string.osd_feedback_no_change, pending.label)
                 configureLiveView()
             } else {
-                inputFeedback = if (acknowledged == null) "正在发送“${pending.label}” · ${elapsed}s"
-                    else "等待“${pending.label}”后的画面 · ${elapsed}s"
+                inputFeedback = if (acknowledged == null) {
+                    getString(R.string.osd_feedback_sending_sec_fmt, pending.label, elapsed)
+                } else {
+                    getString(R.string.osd_feedback_waiting_sec_fmt, pending.label, elapsed)
+                }
             }
         }
         val state = when (cameraUi) {
-            CameraUi.SHOOTING -> "拍摄界面"
-            CameraUi.MENU -> menuDepth?.let { "菜单第 $it 层（估计）" } ?: "菜单（估计），层级未知"
-            CameraUi.PANEL -> "参数面板（估计）"
-            CameraUi.UNKNOWN -> "当前界面 / 层级未知"
+            CameraUi.SHOOTING -> getString(R.string.osd_state_shooting)
+            CameraUi.MENU -> menuDepth?.let { getString(R.string.osd_state_menu_depth_fmt, it) }
+                ?: getString(R.string.osd_state_menu)
+            CameraUi.PANEL -> getString(R.string.osd_state_panel)
+            CameraUi.UNKNOWN -> getString(R.string.osd_state_unknown)
         }
         val inFlight = osdRequestStartedAt
         val loading = pendingInput != null || !osdView.hasCompleteFrame ||
@@ -812,9 +821,9 @@ class RemoteActivity : AppCompatActivity() {
                 NxApp.log(
                     "拍摄完成：S1按住→S2单击→松S1" + if (silent) "（静音快门类型）" else "",
                 )
-                toast(if (silent) "已拍摄（静音快门）" else "已拍摄")
+                toast(getString(if (silent) R.string.shutter_captured_silent else R.string.shutter_captured))
             } catch (e: Exception) {
-                toast("拍摄失败：${e.message}")
+                toast(getString(R.string.shutter_failed_fmt, e.message ?: ""))
                 NxApp.log("拍摄失败：${e.message}")
             } finally {
                 delay(SHOT_COOLDOWN_MS)
@@ -836,7 +845,7 @@ class RemoteActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 finishUiInput(input, succeeded = false)
-                toast("按键失败：${e.message}")
+                toast(getString(R.string.key_failed_fmt, e.message ?: ""))
             }
         }
     }
@@ -918,8 +927,9 @@ class RemoteActivity : AppCompatActivity() {
             this,
             if (isHold) R.color.nx_primary else R.color.nx_outline_variant,
         )
+        val label = UiLabels.keyLabel(this, def)
         val btn = android.widget.Button(this)
-        btn.text = def.label
+        btn.text = label
         btn.isAllCaps = false
         btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
         btn.setPadding(dp(2), dp(8), dp(2), dp(8))
@@ -952,7 +962,7 @@ class RemoteActivity : AppCompatActivity() {
                 }
             }
         } else {
-            btn.setOnClickListener { sendKey(def.label, def.keysym) }
+            btn.setOnClickListener { sendKey(label, def.keysym) }
         }
         return btn
     }
@@ -1062,9 +1072,11 @@ class RemoteActivity : AppCompatActivity() {
      * 相机就会一直认为半按/锁定生效，所以失败也记日志。
      */
     private fun holdKey(def: KeyMap.KeyDef, down: Boolean) {
+        val label = UiLabels.keyLabel(this, def)
         lifecycleScope.launch {
             val cam = NxApp.camera ?: return@launch
-            val input = beginUiInput("${def.label}${if (down) "按下" else "松开"}", def.keysym)
+            val suffix = getString(if (down) R.string.key_press_suffix else R.string.key_release_suffix)
+            val input = beginUiInput("$label$suffix", def.keysym)
             try {
                 withContext(Dispatchers.IO) {
                     if (down) cam.keyDown(def.keysym) else cam.keyUp(def.keysym)
@@ -1077,7 +1089,7 @@ class RemoteActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 finishUiInput(input, succeeded = false)
                 // 松开发不出去时提示一次；按下失败则忽略（多半是没连上）
-                if (!down) toast("${def.label} 松开失败，可能仍处于按住状态")
+                if (!down) toast(getString(R.string.key_release_stuck_fmt, label))
                 NxApp.log("按键 ${def.label} ${if (down) "按下" else "松开"}失败：${e.message}")
             }
         }
@@ -1133,7 +1145,7 @@ class RemoteActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 NxApp.log("B 门启动失败：${e.message}")
-                toast(getString(R.string.bulb_failed, e.message ?: "未知错误"))
+                toast(getString(R.string.bulb_failed, e.message ?: getString(R.string.unknown)))
                 // 失败也要把可能已按下的键松开，避免相机停在半按状态
                 try {
                     withContext(Dispatchers.IO) {
@@ -1167,7 +1179,7 @@ class RemoteActivity : AppCompatActivity() {
                 toast(getString(R.string.bulb_done, formatDuration(elapsed)))
             } catch (e: Exception) {
                 NxApp.log("B 门结束时松键失败：${e.message}")
-                toast("B 门结束异常：${e.message}")
+                toast(getString(R.string.bulb_stop_error_fmt, e.message ?: ""))
             } finally {
                 // 无论成败都要把相机屏幕恢复，否则用户会以为相机死机了
                 restoreCameraLcd()
@@ -1273,10 +1285,10 @@ class RemoteActivity : AppCompatActivity() {
             try {
                 val s = withContext(Dispatchers.IO) { cam.status() }
                 val parts: List<String> = buildList {
-                    s.batteryPercent?.let { this.add("电量 $it%") }
-                    s.charging?.let { if (it) this.add("充电中") }
-                    s.mode?.let { this.add("模式 $it") }
-                    s.drive?.let { this.add("驱动 $it") }
+                    s.batteryPercent?.let { this.add(getString(R.string.remote_subtitle_battery_fmt, "$it%")) }
+                    s.charging?.let { if (it) this.add(getString(R.string.remote_subtitle_charging)) }
+                    s.mode?.let { this.add(getString(R.string.remote_subtitle_mode_fmt, it)) }
+                    s.drive?.let { this.add(getString(R.string.remote_subtitle_drive_fmt, it)) }
                 }
                 if (parts.isNotEmpty()) {
                     b.toolbar.subtitle = parts.joinToString(" · ")

@@ -45,7 +45,7 @@ class ViewerActivity : AppCompatActivity() {
 
     private val storagePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (!granted) toast("没有存储权限，无法保存到相册") }
+    ) { granted -> if (!granted) toast(getString(R.string.storage_permission_required)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,7 +74,7 @@ class ViewerActivity : AppCompatActivity() {
         val startIndex = intent.getIntExtra(EXTRA_INDEX, 0)
 
         if (!NxApp.isConnected || names.isEmpty()) {
-            toast("没有可查看的图片")
+            toast(getString(R.string.no_images_to_view))
             finish()
             return
         }
@@ -105,7 +105,7 @@ class ViewerActivity : AppCompatActivity() {
         val ip = NxApp.cameraIp ?: return
         ensureStoragePermission()
         DownloadService.start(this, ip, listOf(MediaEntry(folder, name)))
-        toast("开始下载 $name")
+        toast(getString(R.string.downloading_file_fmt, name))
     }
 
     private fun ensureStoragePermission() {

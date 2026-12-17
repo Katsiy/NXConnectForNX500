@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.nxwa.nxconnect.NxApp
+import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.data.MediaEntry
 import com.nxwa.nxconnect.net.NxCamera
 import kotlinx.coroutines.CoroutineScope
@@ -78,9 +79,9 @@ class DownloadService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "照片下载",
+                getString(R.string.notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = "从相机下载照片到手机相册" }
+            ).apply { description = getString(R.string.notif_channel_desc) }
             nm.createNotificationChannel(ch)
         }
     }
@@ -92,7 +93,7 @@ class DownloadService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        b.setContentTitle("NX 连接")
+        b.setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
@@ -114,7 +115,7 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        startForeground(NOTIF_ID, notification("准备下载…", 0, names.size, true))
+        startForeground(NOTIF_ID, notification(getString(R.string.notif_preparing), 0, names.size, true))
 
         scope.launch {
             val cam = NxApp.camera ?: run {
@@ -135,7 +136,7 @@ class DownloadService : Service() {
                 val target = try {
                     MediaStoreWriter.createImageTarget(this@DownloadService, name)
                 } catch (e: Exception) {
-                    val msg = "$name 创建文件失败：${e.message}"
+                    val msg = getString(R.string.notif_create_failed_fmt, name, e.message ?: "")
                     NxApp.log("下载失败 $msg")
                     if (firstError == null) firstError = msg
                     failed++
@@ -164,7 +165,7 @@ class DownloadService : Service() {
                     ok++
                     NxApp.log("下载完成 $name → ${target.displayPath}")
                 } catch (e: Exception) {
-                    val msg = "$name 下载失败：${e.message?.take(120)}"
+                    val msg = getString(R.string.notif_file_failed_fmt, name, e.message?.take(120) ?: "")
                     NxApp.log(msg)
                     if (firstError == null) firstError = msg
                     MediaStoreWriter.abort(this@DownloadService, target)
@@ -172,7 +173,11 @@ class DownloadService : Service() {
                 }
             }
 
-            val summary = "完成：成功 $ok 个" + if (failed > 0) "，失败 $failed 个" else ""
+            val summary = if (failed > 0) {
+                getString(R.string.notif_done_fmt, ok, failed)
+            } else {
+                getString(R.string.notif_done_ok_fmt, ok)
+            }
             notify(summary, names.size, names.size, false)
 
             // 有失败就弹一条 Toast：用户需要在屏幕上看到原因，而不是去翻通知
@@ -181,7 +186,7 @@ class DownloadService : Service() {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                         android.widget.Toast.makeText(
                             this@DownloadService,
-                            "下载失败：$firstError",
+                            getString(R.string.notif_failed_fmt, firstError),
                             android.widget.Toast.LENGTH_LONG,
                         ).show()
                     }

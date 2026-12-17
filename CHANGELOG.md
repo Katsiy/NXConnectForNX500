@@ -4,6 +4,19 @@
 
 ---
 
+## 0.18.1
+
+### 新增：完整英文默认界面 + 中文适配（i18n）与 Android 13+ 应用内语言支持
+
+响应国际用户反馈（非中文系统打开 App 仍显示中文），重构全应用多语言资源结构：
+
+- **默认英文（`res/values/strings.xml`）+ 简体中文（`res/values-zh/strings.xml`）**：非中文 Android 设备默认显示完整英文界面，中文系统继续自动显示中文。
+- **Android 13+ Per-App Language**：新增 `res/xml/locales_config.xml` 并在 `AndroidManifest.xml` 声明 `android:localeConfig`，支持在系统「应用语言」中单独切换英文 / 中文。
+- **全页面本地化**：新增 UI 层本地化桥接 `UiLabels.kt`（保持 `net/`、`data/`、`remote/` 纯 JVM 可测试），覆盖首页、相机概览、发现进度、遥控与 B 门、按键面板、屏幕镜像状态、相册、大图查看器及前台下载通知栏。
+- 新增 `StringResourcesSyncTest` 单元测试，强制校验中英文字符串键集合 1:1 一致且默认英文资源不含残留中文字符，单元测试 155 → **157**。
+
+---
+
 ## 0.18.0
 
 ### 新增：SSH 22 优先 + Telnet 23 自动回退

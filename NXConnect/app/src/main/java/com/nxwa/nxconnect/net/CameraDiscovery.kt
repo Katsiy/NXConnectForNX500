@@ -14,6 +14,7 @@ package com.nxwa.nxconnect.net
 import android.content.Context
 import android.net.NetworkCapabilities
 import android.util.Log
+import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.data.CameraInfo
 import com.nxwa.nxconnect.data.MiniJson
 import com.nxwa.nxconnect.data.NxNetworkFacts
@@ -76,15 +77,15 @@ object CameraDiscovery {
 
         if (!explicitIp.isNullOrBlank()) {
             val ip = explicitIp.trim()
-            onProgress("正在验证 $ip …")
+            onProgress(ctx.getString(R.string.discovery_verifying_ip, ip))
             scan.tried = 1
             // ★ 同样要绑网络：用户手填 IP 时，手机多半正连着"无外网的相机热点"，
             //   不绑的话请求会走蜂窝，必然超时（与广播发现是同一个根因）。
             NetworkBinder.bindTo(orderedNetworks(ctx).firstOrNull())
-            val result = when (val p = probe(ip)) {
+            val result = when (val p = probe(ip, ctx)) {
                 is Probe.Daemon -> Result.Found(ip, p.info)
                 is Probe.HttpOnly -> Result.CameraWithoutDaemon(ip, p.hint)
-                Probe.Dead -> Result.NotFound(1, "地址 $ip 无响应：请确认手机已连上相机的网络")
+                Probe.Dead -> Result.NotFound(1, ctx.getString(R.string.discovery_ip_no_response, ip))
             }
             NetworkBinder.unbind()
             return@withContext result
@@ -104,7 +105,7 @@ object CameraDiscovery {
 
             // 0.1) 在该网络上做 UDP 广播发现
             if (net != null) {
-                onProgress("正在监听相机广播（UDP ${NxBeaconParser.BROADCAST_PORT}）…")
+                onProgress(ctx.getString(R.string.discovery_listening_udp, NxBeaconParser.BROADCAST_PORT))
                 val prefix = NetworkBinder.linkProperties(ctx)?.linkAddresses
                     ?.firstOrNull { it.address is java.net.Inet4Address }
                     ?.address?.hostAddress?.substringBeforeLast('.')?.plus(".")
@@ -114,8 +115,8 @@ object CameraDiscovery {
                 }
                 for (b in beacons) {
                     if (!seen.add(b.ip)) continue
-                    onProgress("广播发现 ${b.ip}，正在验证…")
-                    when (val p = probe(b.ip)) {
+                    onProgress(ctx.getString(R.string.discovery_broadcast_found, b.ip))
+                    when (val p = probe(b.ip, ctx)) {
                         is Probe.Daemon -> {
                             val info =
                                 if (p.info.model == null && b.model != null) b.toCameraInfo() else p.info
@@ -139,11 +140,17 @@ object CameraDiscovery {
             val cands = roundOne(ctx).filter { seen.add(it) }
             if (cands.isEmpty()) continue
 
-            onProgress("网络 ${net?.toString()?.takeLast(8) ?: "默认"}：探测 ${cands.size} 个地址…")
+            onProgress(
+                ctx.getString(
+                    R.string.discovery_probing_net,
+                    net?.toString()?.takeLast(8) ?: ctx.getString(R.string.discovery_net_default),
+                    cands.size,
+                ),
+            )
             coroutineScope {
                 cands.map { ip ->
                     async {
-                        val p = probe(ip)
+                        val p = probe(ip, ctx)
                         synchronized(scan) {
                             scan.tried++
                             when (p) {
@@ -165,8 +172,8 @@ object CameraDiscovery {
         // ---- 第二轮：本网段都没找到，才试文档里的历史地址（相机换过网段就是这种情况）----
         val fallback = roundTwo(ctx).filter { seen.add(it) }
         if (fallback.isNotEmpty()) {
-            onProgress("本网段未找到，回退探测 ${fallback.size} 个历史地址…")
-            scanFound(scan, fallback)
+            onProgress(ctx.getString(R.string.discovery_fallback, fallback.size))
+            scanFound(scan, fallback, ctx)
             scan.found.firstOrNull()?.let { (ip, d) ->
                 Log.i(TAG, "found daemon at $ip (fallback)")
                 return@withContext Result.Found(ip, d.info)
@@ -181,9 +188,9 @@ object CameraDiscovery {
         //   既然广播可能被 AP 隔离挡住，就补一次全 /24 扫描：64 并发下约 4 秒。
         val fullScan = fullSubnetCandidates(ctx).filter { seen.add(it) }
         if (fullScan.isNotEmpty()) {
-            onProgress("正在扫描本网段 ${fullScan.size} 个地址…")
+            onProgress(ctx.getString(R.string.discovery_full_scan, fullScan.size))
             NetworkBinder.bindTo(orderedNetworks(ctx).firstOrNull())
-            scanFound(scan, fullScan)
+            scanFound(scan, fullScan, ctx)
             scan.found.firstOrNull()?.let { (ip, d) ->
                 Log.i(TAG, "found daemon at $ip (full subnet scan)")
                 return@withContext Result.Found(ip, d.info)
@@ -192,16 +199,16 @@ object CameraDiscovery {
 
         NetworkBinder.unbind()
         scan.httpOnly.firstOrNull()?.let { (ip, h) -> return@withContext Result.CameraWithoutDaemon(ip, h.hint) }
-        Result.NotFound(scan.tried, "已探测 ${scan.tried} 个地址，均无响应")
+        Result.NotFound(scan.tried, ctx.getString(R.string.discovery_tried_none, scan.tried))
     }
 
     /** 并发探测一批地址，把结果并进 [scan] */
-    private suspend fun scanFound(scan: Scan, ips: List<String>) = coroutineScope {
+    private suspend fun scanFound(scan: Scan, ips: List<String>, ctx: Context? = null) = coroutineScope {
         // 限流：一次最多 64 个并发，避免把手机网络栈打满
         ips.chunked(64).forEach { chunk ->
             chunk.map { ip ->
                 async {
-                    val p = probe(ip)
+                    val p = probe(ip, ctx)
                     synchronized(scan) {
                         scan.tried++
                         when (p) {
@@ -252,12 +259,15 @@ object CameraDiscovery {
      *
      * @param port 显式端口；为 null 时走默认 80。给测试与非标准端口部署留出余地。
      */
-    suspend fun verify(ip: String, port: Int? = null): Result {
+    suspend fun verify(ip: String, port: Int? = null, ctx: Context? = null): Result {
         if (port == null) {
-            return when (val p = probe(ip.trim())) {
+            return when (val p = probe(ip.trim(), ctx)) {
                 is Probe.Daemon -> Result.Found(ip.trim(), p.info)
                 is Probe.HttpOnly -> Result.CameraWithoutDaemon(ip.trim(), p.hint)
-                Probe.Dead -> Result.NotFound(1, "地址 $ip 无响应")
+                Probe.Dead -> Result.NotFound(
+                    1,
+                    ctx?.getString(R.string.discovery_ip_no_response, ip) ?: "$ip did not respond",
+                )
             }
         }
         val target = ip.trim()
@@ -278,16 +288,21 @@ object CameraDiscovery {
                 return Result.CameraWithoutDaemon(
                     target,
                     if (html.contains("nx-remote-controller", true)) {
-                        "检测到遥控服务页面，但 API 未响应（daemon 可能启动中）"
+                        ctx?.getString(R.string.discovery_hint_daemon_starting)
+                            ?: "Remote controller page detected, but API did not respond"
                     } else {
-                        "端口 $port 有 HTTP 服务，但不是 NX 遥控 daemon"
+                        ctx?.getString(R.string.discovery_hint_other_port, port)
+                            ?: "Port $port has an HTTP service, but it is not the NX remote daemon"
                     },
                 )
             }
         } catch (e: Exception) {
             // 落到无响应
         }
-        return Result.NotFound(1, "地址 $target:$port 无响应")
+        return Result.NotFound(
+            1,
+            ctx?.getString(R.string.discovery_ip_no_response, "$target:$port") ?: "$target:$port did not respond",
+        )
     }
 
     /**
@@ -370,7 +385,7 @@ object CameraDiscovery {
         return NxNetworkFacts.KNOWN_IPS.filter { it !in tried }
     }
 
-    private suspend fun probe(ip: String): Probe {
+    private suspend fun probe(ip: String, ctx: Context? = null): Probe {
         val base = "http://$ip"
 
         // 1) daemon 的 API 是权威判据
@@ -392,9 +407,15 @@ object CameraDiscovery {
         if (plain != null) {
             val lower = plain.lowercase()
             val hint = when {
-                lower.contains("nx-remote-controller") -> "检测到遥控服务页面，但 API 未响应（daemon 可能启动中）"
-                lower.contains("<title>") -> "端口 80 有其它 HTTP 服务，可能不是相机"
-                else -> "端口 80 有响应，但内容无法识别"
+                lower.contains("nx-remote-controller") ->
+                    ctx?.getString(R.string.discovery_hint_daemon_starting)
+                        ?: "Remote controller page detected, but API did not respond"
+                lower.contains("<title>") ->
+                    ctx?.getString(R.string.discovery_hint_other_http)
+                        ?: "Another HTTP service is running on port 80"
+                else ->
+                    ctx?.getString(R.string.discovery_hint_unknown_http)
+                        ?: "Port 80 responded, but content was unrecognized"
             }
             return Probe.HttpOnly(hint)
         }

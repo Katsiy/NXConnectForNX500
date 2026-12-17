@@ -21,6 +21,7 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import com.nxwa.nxconnect.NxApp
+import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.media.Nv12Decoder
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -127,7 +128,7 @@ class LiveViewView @JvmOverloads constructor(
             var waitingForData = false
             val camera = NxApp.camera
             if (camera == null) {
-                stop("相机未连接")
+                stop(context.getString(R.string.lv_not_connected))
                 return@launch
             }
             try {
@@ -141,12 +142,12 @@ class LiveViewView @JvmOverloads constructor(
                         throw e
                     } catch (e: Exception) {
                         failures++
-                        val reason = "取景请求失败：${e.message ?: e.javaClass.simpleName}"
+                        val reason = context.getString(R.string.lv_request_failed_fmt, e.message ?: e.javaClass.simpleName)
                         if (failures >= MAX_CONSECUTIVE_FAILURES) {
                             stop(reason)
                             return@launch
                         }
-                        onStatus?.invoke("取景重试 $failures/$MAX_CONSECUTIVE_FAILURES，保留上一帧")
+                        onStatus?.invoke(context.getString(R.string.lv_retrying_fmt, "$failures/$MAX_CONSECUTIVE_FAILURES"))
                         NxApp.log(reason)
                         pace(started, 300L)
                         continue
@@ -158,7 +159,7 @@ class LiveViewView @JvmOverloads constructor(
                         // 出流时偶发空体、空转时稳定空体，均不是网络/解码失败。
                         failures = 0
                         waitingForData = true
-                        onStatus?.invoke("取景暂不可用，保留上一帧并等待出流")
+                        onStatus?.invoke(context.getString(R.string.lv_unavailable))
                         pace(started, 300L)
                         continue
                     }
@@ -167,12 +168,12 @@ class LiveViewView @JvmOverloads constructor(
                     }
                     if (decoded == null) {
                         failures++
-                        val reason = "无法识别的取景帧（${data.size} 字节）"
+                        val reason = context.getString(R.string.lv_unrecognized_frame, "${data.size} B")
                         if (failures >= MAX_CONSECUTIVE_FAILURES) {
                             stop(reason)
                             return@launch
                         }
-                        onStatus?.invoke("$reason，正在重试")
+                        onStatus?.invoke(reason)
                         pace(started, 200L)
                         continue
                     }
@@ -199,7 +200,7 @@ class LiveViewView @JvmOverloads constructor(
                     if (needNew || waitingForData || window >= 1500L) {
                         val fps = frames * 1000.0 / window.coerceAtLeast(1L)
                         liveFps = fps
-                        val q = if (wantLow) "低画质" else "高画质"
+                        val q = context.getString(if (wantLow) R.string.quality_lq else R.string.quality_hq)
                         onStatus?.invoke("${decoded.width}×${decoded.height} · $q · " +
                             String.format(Locale.US, "%.1ffps", fps))
                         frames = 0
@@ -217,7 +218,7 @@ class LiveViewView @JvmOverloads constructor(
                 } catch (ignored: Throwable) {
                     // 记录失败也不能再次抛出。
                 }
-                stop("取景异常已停止：${t.javaClass.simpleName}（详情见崩溃日志）")
+                stop(context.getString(R.string.lv_stopped_error_fmt, t.javaClass.simpleName))
             }
         }
     }

@@ -23,8 +23,8 @@ android {
         minSdk = 24
         targetSdk = 35
         // 版本规则：<主>.<次>.<修订>；每加一次功能或修一批 bug 就把 versionCode +1
-        versionCode = 35
-        versionName = "0.18.0"
+        versionCode = 36
+        versionName = "0.18.1"
 
         buildConfigField("String", "BUILD_STAMP", "\"$buildStamp\"")
         resValue("string", "build_stamp", "\"$buildStamp\"")

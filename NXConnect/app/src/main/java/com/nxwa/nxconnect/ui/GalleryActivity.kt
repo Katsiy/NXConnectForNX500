@@ -56,7 +56,7 @@ class GalleryActivity : AppCompatActivity() {
     private val storagePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (!granted) toast("没有存储权限，无法保存到相册")
+        if (!granted) toast(getString(R.string.storage_permission_required))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +88,7 @@ class GalleryActivity : AppCompatActivity() {
         EdgeToEdge.padHorizontal(b.list, extraDp = 6)
 
         if (!NxApp.isConnected) {
-            toast("尚未连接相机")
+            toast(getString(R.string.not_connected_camera))
             finish()
             return
         }
@@ -118,7 +118,7 @@ class GalleryActivity : AppCompatActivity() {
         b.btnDownload.setOnClickListener {
             val selected = mediaAdapter.selectedEntries()
             if (selected.isEmpty()) {
-                toast("请先选择要下载的照片")
+                toast(getString(R.string.select_photos_first))
             } else {
                 confirmDownload(selected)
             }
@@ -177,7 +177,7 @@ class GalleryActivity : AppCompatActivity() {
         b.bottomBar.visibility = View.GONE
         b.list.layoutManager = GridLayoutManager(this, 1)
         b.list.adapter = folderAdapter
-        setLoading(true, "正在读取目录…")
+        setLoading(true, getString(R.string.loading_folders))
 
         lifecycleScope.launch {
             val cam = NxApp.camera ?: return@launch
@@ -185,7 +185,7 @@ class GalleryActivity : AppCompatActivity() {
                 val names = withContext(Dispatchers.IO) { cam.listFolders() }
                 if (names.isEmpty()) {
                     setLoading(false)
-                    showEmpty("相机 DCIM 里没有目录（SD 卡是否已插？）")
+                    showEmpty(getString(R.string.no_dcim_folders))
                     return@launch
                 }
                 folderAdapter.submitList(names.map { FolderRow(it, -1, null) })
@@ -195,7 +195,7 @@ class GalleryActivity : AppCompatActivity() {
                 enrichFolders(names)
             } catch (e: Exception) {
                 setLoading(false)
-                showEmpty("读取目录失败：${e.message}")
+                showEmpty(getString(R.string.load_folders_failed_fmt, e.message ?: ""))
                 NxApp.log("读取目录失败：${e.message}")
             }
         }
@@ -248,7 +248,7 @@ class GalleryActivity : AppCompatActivity() {
         b.list.layoutManager = GridLayoutManager(this, 3)
         mediaAdapter.clearSelection()
         b.list.adapter = mediaAdapter
-        setLoading(true, "正在读取 $folder …")
+        setLoading(true, getString(R.string.loading_folder_fmt, folder))
 
         lifecycleScope.launch {
             val cam = NxApp.camera ?: return@launch
@@ -266,7 +266,7 @@ class GalleryActivity : AppCompatActivity() {
                 val media = withContext(Dispatchers.IO) { cam.listMedia(folder) }
                 if (media.isEmpty()) {
                     setLoading(false)
-                    showEmpty("该目录里没有照片或视频")
+                    showEmpty(getString(R.string.empty_folder))
                     return@launch
                 }
                 // 先渲染（此时可能还没有大小），拿到后立刻刷新
@@ -286,7 +286,7 @@ class GalleryActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 setLoading(false)
-                showEmpty("读取失败：${e.message}")
+                showEmpty(getString(R.string.load_failed_fmt, e.message ?: ""))
             }
         }
     }
@@ -294,16 +294,16 @@ class GalleryActivity : AppCompatActivity() {
     /** 面包屑里显示条目数与总体积——相机里全是 20-34MB 的 RAW，不显示体积没法决定下不下 */
     private fun updateFolderSummary(folder: String, media: List<MediaEntry>) {
         val known = media.map { it.size }.filter { it > 0 }
-        val totalText = if (known.size == media.size && known.isNotEmpty()) {
+        b.crumbText.text = if (known.size == media.size && known.isNotEmpty()) {
             val total = known.sum()
-            " · 共 " + when {
+            val totalStr = when {
                 total >= 1024L * 1024 * 1024 -> "%.2f GB".format(total / 1024.0 / 1024 / 1024)
                 else -> "%.0f MB".format(total / 1024.0 / 1024)
             }
+            getString(R.string.gallery_summary_with_size_fmt, folder, media.size, totalStr)
         } else {
-            ""
+            getString(R.string.gallery_summary_fmt, folder, media.size)
         }
-        b.crumbText.text = "DCIM / $folder · ${media.size} 个文件$totalText"
     }
 
     private fun refreshSelectionUi() {
@@ -311,16 +311,16 @@ class GalleryActivity : AppCompatActivity() {
         val count = selected.size
         b.bottomBar.visibility = if (count > 0) View.VISIBLE else View.GONE
         val known = selected.map { it.size }.filter { it > 0 }
-        val sizeText = if (known.isNotEmpty() && known.size == count) {
+        b.selectedCount.text = if (known.isNotEmpty() && known.size == count) {
             val total = known.sum()
-            " · " + when {
+            val sizeStr = when {
                 total >= 1024L * 1024 * 1024 -> "%.2f GB".format(total / 1024.0 / 1024 / 1024)
                 else -> "%.0f MB".format(total / 1024.0 / 1024)
             }
+            getString(R.string.selected_count_size_fmt, count, sizeStr)
         } else {
-            ""
+            getString(R.string.selected_count_fmt, count)
         }
-        b.selectedCount.text = "已选 $count 项$sizeText"
         // 选中状态变化时刷新可见单元格的勾选标记
         mediaAdapter.notifyDataSetChanged()
     }
@@ -328,13 +328,15 @@ class GalleryActivity : AppCompatActivity() {
     private fun openViewer(entry: MediaEntry) {
         if (!entry.isPlainImage) {
             // RAW 与视频：Android 解不了（.SRW 无原生解码器），直接提供下载
-            confirmDownload(listOf(entry), reason = "${entry.kindLabel} 无法在手机上预览")
+            val kind = UiLabels.mediaKindLabel(this, entry)
+            confirmDownload(listOf(entry), reason = getString(R.string.cannot_preview_on_phone_fmt, kind))
             return
         }
         val folder = entry.folder
         val names = mediaAdapter.currentList.filter { it.isPlainImage }.map { it.name }
         if (names.isEmpty()) {
-            confirmDownload(listOf(entry), reason = "这张图无法预览")
+            val kind = UiLabels.mediaKindLabel(this, entry)
+            confirmDownload(listOf(entry), reason = getString(R.string.cannot_preview_on_phone_fmt, kind))
             return
         }
         startActivity(
@@ -364,25 +366,24 @@ class GalleryActivity : AppCompatActivity() {
             null
         }
         val big = (known.sum() > 200L * 1024 * 1024) || (totalText == null && entries.size > 3)
+        val rawCount = entries.count { it.isRaw }
 
         val message = buildString {
             reason?.let { append(it).append("\n\n") }
-            append("即将下载 ${entries.size} 个文件")
-            totalText?.let { append("，共 ").append(it) }
-            append("。\n")
-            if (entries.any { it.isRaw }) {
-                append("\nRAW 会存到 App 专属目录：")
+            val sizeSuffix = totalText?.let { getString(R.string.batch_download_size_suffix, it) } ?: ""
+            append(getString(R.string.batch_download_msg_fmt, entries.size, sizeSuffix))
+            if (rawCount > 0) {
+                append(getString(R.string.batch_download_raw_note, rawCount))
                 append("\n").append(MediaStoreWriter.rawDir(this@GalleryActivity))
-                append("\n（用数据线连电脑后可在此取走做后期）")
             }
-            if (big) append("\n\n数据量较大，建议保持屏幕常亮、靠近相机。")
+            if (big) append(getString(R.string.batch_download_large_note))
         }
 
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(if (entries.size == 1) entries[0].name else "批量下载")
+            .setTitle(if (entries.size == 1) entries[0].name else getString(R.string.batch_download_title))
             .setMessage(message)
-            .setPositiveButton("开始下载") { _, _ -> startDownload(entries) }
-            .setNegativeButton("取消", null)
+            .setPositiveButton(R.string.start_download) { _, _ -> startDownload(entries) }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -390,7 +391,7 @@ class GalleryActivity : AppCompatActivity() {
         val ip = NxApp.cameraIp ?: return
         ensureStoragePermission()
         DownloadService.start(this, ip, entries)
-        toast("已开始下载 ${entries.size} 个文件，可在通知栏查看进度")
+        toast(getString(R.string.download_started_fmt, entries.size))
         mediaAdapter.clearSelection()
         refreshSelectionUi()
     }

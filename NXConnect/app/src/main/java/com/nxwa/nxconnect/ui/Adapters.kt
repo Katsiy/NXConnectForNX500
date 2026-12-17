@@ -103,8 +103,13 @@ class FolderAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val row = getItem(position)
+        val ctx = holder.itemView.context
         holder.name.text = row.name
-        holder.sub.text = if (row.count >= 0) "${row.count} 个媒体文件" else "点击查看"
+        holder.sub.text = if (row.count >= 0) {
+            ctx.getString(R.string.folder_media_count_fmt, row.count)
+        } else {
+            ctx.getString(R.string.tap_to_view)
+        }
         holder.itemView.setOnClickListener { onClick(row) }
         val cover = row.cover
         if (cover == null) {
@@ -187,13 +192,15 @@ class MediaAdapter(
         // RAW 与视频取不到缩略图：显示带标识的占位格，而不是灰块
         val needsPlaceholder = entry.isRaw || entry.isVideo
         if (needsPlaceholder) {
+            val ctx = holder.itemView.context
             holder.binder.clear()
             holder.thumb.visibility = View.GONE
             holder.placeholder.visibility = View.VISIBLE
-            holder.kindLabel.text = entry.kindLabel
-            holder.sizeLabel.text = listOfNotNull(entry.sizeText, entry.placeholderHint)
-                .joinToString(" · ")
-                .ifBlank { "点击下载" }
+            holder.kindLabel.text = UiLabels.mediaKindLabel(ctx, entry)
+            holder.sizeLabel.text = listOfNotNull(
+                entry.sizeText,
+                ctx.getString(R.string.tap_to_download),
+            ).joinToString(" · ")
         } else {
             holder.placeholder.visibility = View.GONE
             holder.thumb.visibility = View.VISIBLE
