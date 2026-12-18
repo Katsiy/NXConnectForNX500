@@ -89,9 +89,21 @@ class ViewerActivity : AppCompatActivity() {
         b.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 updateTitle(position)
+                adapter?.onPageFocused(position)
             }
         })
         updateTitle(b.pager.currentItem)
+        adapter?.onPageFocused(b.pager.currentItem)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ThumbLoader.viewerActive = true
+    }
+
+    override fun onStop() {
+        ThumbLoader.viewerActive = false
+        super.onStop()
     }
 
     private fun updateTitle(position: Int) {

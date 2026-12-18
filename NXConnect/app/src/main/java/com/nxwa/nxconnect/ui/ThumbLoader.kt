@@ -13,9 +13,12 @@ package com.nxwa.nxconnect.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.util.LruCache
+import androidx.exifinterface.media.ExifInterface
 import com.nxwa.nxconnect.NxApp
 import com.nxwa.nxconnect.data.MediaEntry
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -37,12 +40,52 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ThumbLoader {
 
-    private val memory = object : LruCache<String, Bitmap>(48) {
+    private val memory = object : LruCache<String, Bitmap>(96) {
         override fun sizeOf(key: String, value: Bitmap): Int = 1
     }
 
-    /** 相机端并发上限 */
-    private val gate = Semaphore(2)
+    /** 大图查看页打开时暂停相册网格后台拉取，把 Wi-Fi 带宽 100% 让给当前查看的大图 */
+    @Volatile
+    var viewerActive: Boolean = false
+
+    /** 相机端并发上限（legacy CGI 限 2，v2 零解码切片 2 并发避免挤占无线空口） */
+    private val gateLegacy = Semaphore(2)
+    private val gateV2 = Semaphore(2)
+
+    /** 读取 JPEG 内嵌 EXIF Orientation 并校正方向（兼容 v2 注入的 36 字节 EXIF 头）。 */
+    fun decodeWithOrientation(bytes: ByteArray, opts: BitmapFactory.Options? = null): Bitmap? {
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return bmp
+        }
+        return try {
+            val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+            if (rotated !== bmp) bmp.recycle()
+            rotated
+        } catch (_: Throwable) {
+            bmp
+        }
+    }
 
     /** 同一张图只让一个协程去取，其余等待复用结果（避免重复生成） */
     private val inflight = ConcurrentHashMap<String, Mutex>()
@@ -76,23 +119,26 @@ object ThumbLoader {
         allowFullFallback: Boolean = true,
     ): Bitmap? = withContext(Dispatchers.IO) {
         if (entry.isVideo) return@withContext null
-        if (entry.isRaw) return@withContext null
+        val cam = NxApp.camera
+        if (entry.isRaw && cam?.daemonCaps?.rawThumb != true) return@withContext null
 
         val k = key(entry.relPath, width)
         memory.get(k)?.let { return@withContext it }
+        if (viewerActive) return@withContext null
 
         val lock = inflight.computeIfAbsent(k) { Mutex() }
         try {
             lock.withLock {
                 memory.get(k)?.let { return@withContext it }
 
-                val cam = NxApp.camera ?: return@withLock fullFallback(entry, width, allowFullFallback)
+                if (cam == null) return@withLock fullFallback(entry, width, allowFullFallback)
 
-                // 1) 相机端缩略图 CGI（只支持普通图片格式）
+                val permitGate = if (cam.daemonCaps.fsApi) gateV2 else gateLegacy
+                // 1) v2 原生切片（支持 JPG 与 .SRW RAW）或 8080 缩略图 CGI
                 val bmp = try {
-                    gate.withPermit {
+                    permitGate.withPermit {
                         val bytes = cam.fetchThumb(entry.relPath, width, quality)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        decodeWithOrientation(bytes)
                     }
                 } catch (e: Exception) {
                     NxApp.log("缩略图失败 ${entry.name}：${e.message?.take(60)}")
@@ -104,7 +150,7 @@ object ThumbLoader {
                     return@withLock bmp
                 }
 
-                // 2) 降级：拉原图本地缩放（仅用于小尺寸 JPG；RAW 已在入口拦掉）
+                // 2) 降级：拉原图本地缩放（仅用于小尺寸 JPG；RAW 绝不走全量下载）
                 return@withLock fullFallback(entry, width, allowFullFallback)
             }
         } finally {
@@ -121,7 +167,7 @@ object ThumbLoader {
 
         val cam = NxApp.camera ?: return null
         return try {
-            gate.withPermit {
+            gateLegacy.withPermit {
                 // 原图可能 4-8MB，缩小采样率再解码，避免 OOM
                 val bytes = com.nxwa.nxconnect.net.NxHttp.getBytes(cam.fileUrl(entry.relPath), 60_000)
                 if (!bytes.isJpeg && bytes.code !in 200..299) return@withPermit null

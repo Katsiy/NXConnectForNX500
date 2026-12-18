@@ -203,6 +203,11 @@ class RemoteActivity : AppCompatActivity() {
     }
 
     private fun probeMetolLut() {
+        val cam = NxApp.camera
+        if (cam != null && cam.daemonCaps.isV2) {
+            if (cam.daemonCaps.lut) b.btnRemoteLut.visibility = View.VISIBLE
+            return
+        }
         val ip = NxApp.cameraIp ?: return
         lifecycleScope.launch {
             if (NxLutRepo.isSupported(ip)) {

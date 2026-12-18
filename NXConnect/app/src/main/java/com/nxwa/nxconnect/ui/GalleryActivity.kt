@@ -253,28 +253,27 @@ class GalleryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val cam = NxApp.camera ?: return@launch
             try {
-                // 8080 dirlist 只给文件名；大小来自 80 端口的 mongoose 目录页。
-                // 先并发取大小（相机端要现场读 SD 卡目录，给点耐心），失败也能继续浏览。
-                val sizesJob = async {
-                    try {
-                        withContext(Dispatchers.IO) { cam.fetchFolderSizes(folder) }
-                    } catch (e: Exception) {
-                        emptyMap<String, Long>() to emptyMap<String, String>()
-                    }
-                }
-
                 val media = withContext(Dispatchers.IO) { cam.listMedia(folder) }
                 if (media.isEmpty()) {
                     setLoading(false)
                     showEmpty(getString(R.string.empty_folder))
                     return@launch
                 }
-                // 先渲染（此时可能还没有大小），拿到后立刻刷新
                 mediaAdapter.submitList(media)
                 setLoading(false)
                 NxApp.log("$folder 共 ${media.size} 个媒体文件")
 
-                val (sizes, modified) = sizesJob.await()
+                // v2 /api/v1/fs/dirlist 已随目录一起带回文件大小，跳过冗余的 80 端口 HTML 目录抓取
+                if (media.all { it.size >= 0 }) {
+                    updateFolderSummary(folder, media)
+                    return@launch
+                }
+
+                val (sizes, modified) = try {
+                    withContext(Dispatchers.IO) { cam.fetchFolderSizes(folder) }
+                } catch (e: Exception) {
+                    emptyMap<String, Long>() to emptyMap<String, String>()
+                }
                 if (sizes.isNotEmpty()) {
                     val enriched = media.map { m ->
                         m.copy(size = sizes[m.name] ?: m.size, modified = modified[m.name])
@@ -326,14 +325,18 @@ class GalleryActivity : AppCompatActivity() {
     }
 
     private fun openViewer(entry: MediaEntry) {
-        if (!entry.isPlainImage) {
-            // RAW 与视频：Android 解不了（.SRW 无原生解码器），直接提供下载
+        val canViewRaw = NxApp.camera?.daemonCaps?.rawThumb == true
+        val viewable = entry.isPlainImage || (entry.isRaw && canViewRaw)
+        if (!viewable) {
+            // 视频与旧版固件下的 RAW：直接提供原文件下载
             val kind = UiLabels.mediaKindLabel(this, entry)
             confirmDownload(listOf(entry), reason = getString(R.string.cannot_preview_on_phone_fmt, kind))
             return
         }
         val folder = entry.folder
-        val names = mediaAdapter.currentList.filter { it.isPlainImage }.map { it.name }
+        val names = mediaAdapter.currentList
+            .filter { it.isPlainImage || (it.isRaw && canViewRaw) }
+            .map { it.name }
         if (names.isEmpty()) {
             val kind = UiLabels.mediaKindLabel(this, entry)
             confirmDownload(listOf(entry), reason = getString(R.string.cannot_preview_on_phone_fmt, kind))

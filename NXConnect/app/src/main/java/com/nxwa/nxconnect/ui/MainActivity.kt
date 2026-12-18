@@ -32,6 +32,7 @@ import com.nxwa.nxconnect.net.CameraMode
 import com.nxwa.nxconnect.net.NetworkBinder
 import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxCapdtmReader
+import com.nxwa.nxconnect.net.NxDaemonUpdater
 import com.nxwa.nxconnect.net.NxShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,6 +120,8 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, LutActivity::class.java))
         }
         b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
+        b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
+        b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
 
         askNotificationPermission()
         showCrashReportIfAny()
@@ -182,19 +185,130 @@ class MainActivity : AppCompatActivity() {
             status(getString(R.string.status_connected_ip, NxApp.cameraIp ?: ""), R.color.nx_ok)
             loadOverview(autoSyncTime = true)
             probeMetolLutSupport()
+            probeDaemonUpgradeStatus()
         } else {
             status(getString(R.string.status_not_connected))
             b.infoTable.removeAllViews()
             b.infoNotes.visibility = View.GONE
             b.infoDivider.visibility = View.GONE
+            b.daemonActionRow.visibility = View.GONE
         }
     }
 
     private fun probeMetolLutSupport() {
+        val cam = NxApp.camera
+        if (cam != null && cam.daemonCaps.isV2) {
+            b.btnLut.visibility = if (cam.daemonCaps.lut) View.VISIBLE else View.GONE
+            return
+        }
         val ip = NxApp.cameraIp ?: return
         lifecycleScope.launch {
             val supported = NxLutRepo.isSupported(ip)
             b.btnLut.visibility = if (supported) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun probeDaemonUpgradeStatus() {
+        val cam = NxApp.camera ?: return
+        val ip = NxApp.cameraIp ?: return
+        b.daemonActionRow.visibility = View.GONE
+        b.btnUpgradeDaemon.visibility = View.GONE
+        b.btnRestoreDaemon.visibility = View.GONE
+
+        lifecycleScope.launch {
+            val insp = NxDaemonUpdater.inspect(ip)
+            if (!NxApp.isConnected || NxApp.camera !== cam) return@launch
+            val showUpgrade = !cam.daemonCaps.isV2 && insp.canUpgrade
+            val showRestore = cam.daemonCaps.isV2 && insp.canRestore
+            b.btnUpgradeDaemon.visibility = if (showUpgrade) View.VISIBLE else View.GONE
+            b.btnRestoreDaemon.visibility = if (showRestore) View.VISIBLE else View.GONE
+            b.daemonActionRow.visibility = if (showUpgrade || showRestore) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun confirmUpgradeDaemon() {
+        val cam = NxApp.camera ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.daemon_upgrade_title)
+            .setMessage(R.string.daemon_upgrade_msg)
+            .setPositiveButton(R.string.daemon_upgrade_confirm) { _, _ -> runDaemonUpgrade(cam) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun runDaemonUpgrade(cam: NxCamera) {
+        b.btnUpgradeDaemon.isEnabled = false
+        setBusy(true, getString(R.string.daemon_upgrade_running))
+        lifecycleScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { assets.open(NxDaemonUpdater.ASSET_NAME).use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes == null) {
+                setBusy(false)
+                b.btnUpgradeDaemon.isEnabled = true
+                toast(getString(R.string.daemon_upgrade_failed_fmt, "asset missing"))
+                return@launch
+            }
+            val res = NxDaemonUpdater.upgradeToV2(cam, bytes) { step ->
+                runOnUiThread {
+                    val label = when (step) {
+                        "upload" -> getString(R.string.daemon_step_upload)
+                        "verify_checksum" -> getString(R.string.daemon_step_verify)
+                        "swap_restart" -> getString(R.string.daemon_step_restart)
+                        "verify_live" -> getString(R.string.daemon_step_probe)
+                        "rollback" -> getString(R.string.daemon_step_rollback)
+                        else -> getString(R.string.daemon_upgrade_running)
+                    }
+                    b.statusLine.text = label
+                }
+            }
+            setBusy(false)
+            b.btnUpgradeDaemon.isEnabled = true
+            if (res.ok) {
+                NxApp.log("相机端 v2 守护进程升级成功：${res.message}")
+                toast(getString(R.string.daemon_upgrade_success))
+                withContext(Dispatchers.IO) { cam.detectCapabilities() }
+                refreshConnectedUi()
+            } else {
+                NxApp.log("相机端 v2 升级失败：${res.message} (rolledBack=${res.rolledBack})")
+                val msg = if (res.rolledBack) {
+                    getString(R.string.daemon_upgrade_rolled_back_fmt, res.message)
+                } else {
+                    getString(R.string.daemon_upgrade_failed_fmt, res.message)
+                }
+                toast(msg)
+                refreshConnectedUi()
+            }
+        }
+    }
+
+    private fun confirmRestoreDaemon() {
+        val cam = NxApp.camera ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.daemon_restore_title)
+            .setMessage(R.string.daemon_restore_msg)
+            .setPositiveButton(R.string.daemon_restore_confirm) { _, _ -> runDaemonRestore(cam) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun runDaemonRestore(cam: NxCamera) {
+        b.btnRestoreDaemon.isEnabled = false
+        setBusy(true, getString(R.string.daemon_restore_running))
+        lifecycleScope.launch {
+            val res = NxDaemonUpdater.restoreV1(cam)
+            setBusy(false)
+            b.btnRestoreDaemon.isEnabled = true
+            if (res.ok) {
+                NxApp.log("已还原相机端原版 v1 守护进程")
+                toast(getString(R.string.daemon_restore_success))
+                withContext(Dispatchers.IO) { cam.detectCapabilities() }
+                refreshConnectedUi()
+            } else {
+                NxApp.log("还原 v1 守护进程失败：${res.message}")
+                toast(getString(R.string.daemon_restore_failed_fmt, res.message))
+                refreshConnectedUi()
+            }
         }
     }
 
@@ -262,6 +376,11 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             o.shellTransportText?.let { add(getString(R.string.info_shell_transport) to it) }
+            NxApp.camera?.daemonCaps?.takeIf { it.isV2 }?.let { caps ->
+                val features = caps.shortFeatureList().joinToString(" · ")
+                val value = if (features.isNotEmpty()) "v${caps.version} ($features)" else "v${caps.version}"
+                add(getString(R.string.info_daemon) to value)
+            }
         }
 
         b.infoTable.removeAllViews()
@@ -337,11 +456,17 @@ class MainActivity : AppCompatActivity() {
         b.btnSyncTime.isEnabled = false
         if (manual) toast(getString(R.string.syncing_time))
         lifecycleScope.launch {
-            val (ok, msg) = NxShell.setTime(ip)
+            val cam = NxApp.camera
+            val (ok, msg) = if (cam != null && cam.daemonCaps.timeSync) {
+                val httpRes = cam.syncTimeHttp()
+                if (httpRes.first) httpRes else NxShell.setTime(ip)
+            } else {
+                NxShell.setTime(ip)
+            }
             if (ok) {
                 NxApp.log("相机时间同步成功：$msg")
                 toast(getString(R.string.sync_time_success_fmt, msg))
-                NxApp.camera?.let { cam -> renderOverview(cam.readOverview(ip)) }
+                NxApp.camera?.let { c -> renderOverview(c.readOverview(ip)) }
             } else {
                 NxApp.log("相机时间同步失败：$msg")
                 toast(getString(R.string.sync_time_failed_fmt, msg))
@@ -394,11 +519,11 @@ class MainActivity : AppCompatActivity() {
                     NetworkBinder.candidateNetworks(this@MainActivity)
                         .firstOrNull()?.let { NetworkBinder.bindTo(it) }
                 }
-                val cam = NxCamera(ip, daemonPort, cgiPort)
                 val verify = CameraDiscovery.verify(ip, ctx = this@MainActivity)
                 when (verify) {
                     is CameraDiscovery.Result.Found -> {
                         NxApp.connect(ip, daemonPort, cgiPort)
+                        val activeCam = NxApp.camera!!
                         getSharedPreferences("nx", MODE_PRIVATE).edit()
                             .putString("last_ip", ip)
                             .putInt("daemon_port", daemonPort)
@@ -412,9 +537,11 @@ class MainActivity : AppCompatActivity() {
                             getString(R.string.status_connected_ip, ip)
                         }
                         status(connectedText, R.color.nx_ok)
+                        // Negotiate v2 capabilities before refreshing overview so badge & fast paths activate immediately
+                        withContext(Dispatchers.IO) { activeCam.probeDaemonCaps(force = true) }
                         refreshConnectedUi()
 
-                        val caps = withContext(Dispatchers.IO) { cam.detectCapabilities() }
+                        val caps = withContext(Dispatchers.IO) { activeCam.detectCapabilities() }
                         if (caps.mode != CameraMode.FULL_MOD) {
                             status(UiLabels.capabilitiesSummary(this@MainActivity, caps), R.color.nx_warn)
                         }

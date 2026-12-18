@@ -59,6 +59,14 @@ object MiniJson {
         else -> null
     }
 
+    fun long(m: Map<String, Any?>, key: String): Long? = when (val v = m[key]) {
+        is Long -> v
+        is Int -> v.toLong()
+        is Double -> v.toLong()
+        is String -> v.toLongOrNull()
+        else -> null
+    }
+
     fun bool(m: Map<String, Any?>, key: String): Boolean? = when (val v = m[key]) {
         is Boolean -> v
         is String -> v.equals("true", true)

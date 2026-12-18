@@ -75,6 +75,52 @@ class NxCamera(
     var profile: CameraProfile = CameraProfile.NX500
         private set
 
+    /** 相机端守护进程 v2 能力表（由 [probeDaemonCaps] 协商，旧版 daemon 自动回落为 LEGACY_V1） */
+    @Volatile
+    var daemonCaps: DaemonCaps = DaemonCaps.LEGACY_V1
+        private set
+
+    @Volatile
+    private var capsProbed: Boolean = false
+
+    val hasProbedCaps: Boolean get() = capsProbed
+
+    /**
+     * 协商守护进程 v2 能力（`GET /api/v1/caps`）。
+     * 旧版 daemon 返回 404 时静默回退 [DaemonCaps.LEGACY_V1]，永不抛异常。
+     */
+    suspend fun probeDaemonCaps(force: Boolean = false): DaemonCaps = withContext(Dispatchers.IO) {
+        if (capsProbed && !force) return@withContext daemonCaps
+        val negotiated = try {
+            val r = NxHttp.getBytes("$baseUrl/api/v1/caps", 2_000, binder)
+            if (r.code == 200 && r.bytes.isNotEmpty()) {
+                DaemonCaps.parse(r.bytes.toString(Charsets.UTF_8))
+            } else {
+                DaemonCaps.LEGACY_V1
+            }
+        } catch (_: Exception) {
+            DaemonCaps.LEGACY_V1
+        }
+        daemonCaps = negotiated
+        capsProbed = true
+        if (negotiated.isV2) {
+            NxLog("检测到 v2 守护进程（${negotiated.daemon}）：${negotiated.shortFeatureList().joinToString(" · ")}")
+        }
+        negotiated
+    }
+
+    /** 供同模块组件（如 NxLutRepo）复用当前相机的 HTTP 网络绑定发起 GET 请求。 */
+    internal suspend fun httpGet(pathAndQuery: String, timeoutMs: Int = 10_000): NxBinary =
+        NxHttp.getBytes("$baseUrl$pathAndQuery", timeoutMs, binder)
+
+    /** 供同模块组件（如 NxLutRepo）复用当前相机的 HTTP 网络绑定发起 POST 请求。 */
+    internal suspend fun httpPost(
+        pathAndQuery: String,
+        body: ByteArray = ByteArray(0),
+        contentType: String = "application/octet-stream",
+        timeoutMs: Int = 15_000,
+    ): NxBinary = NxHttp.postBytes("$baseUrl$pathAndQuery", body, contentType, timeoutMs, binder)
+
     suspend fun info(): CameraInfo {
         val text = NxHttp.getText("$baseUrl/api/v1/camera/info", 3_000, binder)
         return parseInfo(text).also { profile = CameraProfile.of(it.model) }
@@ -138,6 +184,20 @@ class NxCamera(
      * 源码依据：dirlist-cgi 每次请求实时 readdir SD 卡；daemon 目录页只在启动时生成一次。
      */
     suspend fun listDir(path: String = ""): DirListing = withContext(Dispatchers.IO) {
+        // ---- 0) v2 daemon 原生 /api/v1/fs/dirlist（单次返回目录+文件名+真实字节数） ----
+        if (daemonCaps.fsApi) {
+            try {
+                val url = "$baseUrl/api/v1/fs/dirlist?p=" + urlEncode(path)
+                val r = NxHttp.getBytes(url, 8_000, binder)
+                if (r.code == 200 && r.bytes.isNotEmpty()) {
+                    val parsed = parseV2DirListing(r.bytes.toString(Charsets.UTF_8), path)
+                    if (parsed != null) return@withContext parsed
+                }
+            } catch (_: Exception) {
+                // 回落到 8080 CGI / HTML 目录页
+            }
+        }
+
         // ---- 1) 8080 CGI ----
         val cgiErr = try {
             val url = "$cgiUrl/cgi-bin/dirlist?p=" + urlEncode(path)
@@ -165,6 +225,38 @@ class NxCamera(
         }
 
         DirListing(path, emptyList(), emptyList(), ok = false, err = "无法列目录：$cgiErr")
+    }
+
+    /** 解析 v2 守护进程 `/api/v1/fs/dirlist` 的 JSON 响应（含文件大小与修改时间）。 */
+    internal fun parseV2DirListing(text: String, fallbackPath: String): DirListing? {
+        val o = MiniJson.parseObject(text)
+        if (MiniJson.bool(o, "ok") != true) return null
+        val dirs = MiniJson.stringList(o["dirs"])
+        val files = mutableListOf<String>()
+        val sizes = LinkedHashMap<String, Long>()
+        val modified = LinkedHashMap<String, String>()
+        val dateFmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        for (item in MiniJson.arr(o["files"]).orEmpty()) {
+            when (item) {
+                is String -> files += item
+                is Map<*, *> -> {
+                    val m = MiniJson.obj(item) ?: continue
+                    val name = MiniJson.str(m, "name") ?: continue
+                    files += name
+                    MiniJson.long(m, "size")?.takeIf { it >= 0 }?.let { sizes[name] = it }
+                    MiniJson.long(m, "mtime")?.takeIf { it > 0 }?.let { sec ->
+                        modified[name] = dateFmt.format(java.util.Date(sec * 1000L))
+                    }
+                }
+            }
+        }
+        return DirListing(
+            path = MiniJson.str(o, "path") ?: fallbackPath,
+            dirs = dirs,
+            files = files,
+            sizes = sizes,
+            modified = modified,
+        )
     }
 
     /**
@@ -259,14 +351,40 @@ class NxCamera(
     fun fileUrl(relPath: String): String =
         "$baseUrl/DCIM/" + relPath.split('/').joinToString("/") { urlEncode(it) }
 
+    /** v2 零解码内嵌缩略图 URL（同时支持 JPG 与 .SRW RAW） */
+    fun v2ThumbUrl(relPath: String, large: Boolean = false): String =
+        "$baseUrl/api/v1/fs/thumb?f=" + urlEncode(relPath) + "&size=" + if (large) "large" else "small"
+
     /**
-     * 取缩略图。失败时抛 [NxException]，**不会**把 "thumb error: …" 文本当图片返回。
+     * 取缩略图。v2 守护进程优先走零解码 `/api/v1/fs/thumb`（支持 JPG 与 .SRW RAW），
+     * 失败或旧版守护进程自动回落到 8080 `/cgi-bin/thumb`。
      */
     suspend fun fetchThumb(relPath: String, width: Int = 400, quality: Int = 82): ByteArray {
+        if (daemonCaps.fsApi) {
+            val large = width >= 800
+            try {
+                val r = NxHttp.getBytes(v2ThumbUrl(relPath, large), 15_000, binder)
+                if (r.code in 200..299 && r.isJpeg) return r.bytes
+            } catch (_: Exception) {
+                // 对非 RAW 图片允许回落到 8080 CGI
+            }
+            if (MediaEntry("", relPath.substringAfterLast('/')).isRaw) {
+                throw NxException("无法提取 RAW 内嵌缩略图：$relPath")
+            }
+        }
         val r = NxHttp.getBytes(thumbUrl(relPath, width, quality), 20_000, binder)
         if (!r.isJpeg) {
             val msg = r.bytes.toString(Charsets.UTF_8).take(150)
             throw NxException("缩略图生成失败：$msg")
+        }
+        return r.bytes
+    }
+
+    /** v2 高清内嵌预览（1616×1080 ~600 KB，同时支持 .JPG 与 .SRW RAW 全屏看图）。 */
+    suspend fun fetchLargePreview(relPath: String): ByteArray {
+        val r = NxHttp.getBytes(v2ThumbUrl(relPath, large = true), 25_000, binder)
+        if (r.code !in 200..299 || !r.isJpeg) {
+            throw NxException("无法提取高清预览（HTTP ${r.code}）：$relPath")
         }
         return r.bytes
     }
@@ -300,6 +418,43 @@ class NxCamera(
         NxHttp.getBytesInto("$baseUrl$path", target, LIVEVIEW_TIMEOUT_MS, binder, keepAlive = true)
     }
 
+    /** v2 NEON MJPEG 连续流地址（scale=1 原分辨率 720×480；scale=2 半分辨率 360×240 极速低延迟） */
+    fun mjpegUrl(quality: Int = 68, fps: Int = 25, scale: Int = 1): String {
+        val q = quality.coerceIn(25, 95)
+        val f = fps.coerceIn(1, 30)
+        val s = scale.coerceIn(1, 2)
+        return "$baseUrl/api/v1/liveview/mjpeg?q=$q&fps=$f&scale=$s"
+    }
+
+    /** 消费 v2 MJPEG 连续取景流，每收到一帧 JPEG 回调 [onFrame]。 */
+    suspend fun streamMjpeg(
+        quality: Int = 68,
+        fps: Int = 25,
+        scale: Int = 1,
+        onFrame: suspend (bytes: ByteArray, length: Int) -> Unit,
+    ) = MjpegStream.stream(
+        url = mjpegUrl(quality, fps, scale),
+        binder = binder,
+        onFrame = onFrame,
+    )
+
+    /** v2 毫秒级 HTTP 时间同步（替代 SSH date -s）。 */
+    suspend fun syncTimeHttp(
+        wallTime: String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date()),
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        try {
+            val r = httpPost("/api/v1/time/sync?wall=" + urlEncode(wallTime), timeoutMs = 5_000)
+            if (r.code !in 200..299) return@withContext false to "HTTP ${r.code}"
+            val o = MiniJson.parseObject(r.bytes.toString(Charsets.UTF_8))
+            val ok = MiniJson.bool(o, "ok") == true
+            val msg = MiniJson.str(o, "msg") ?: wallTime
+            ok to msg
+        } catch (e: Exception) {
+            false to (e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     /**
      * OSD 是唯一的 POST 接口。
      *
@@ -328,13 +483,29 @@ class NxCamera(
             "OSD hashs 必须是 ${NxOsd.MAX_BLOCKS} 组 8 位小写十六进制哈希" +
                 "（收到 ${hashs.length} 字符）"
         }
-        NxHttp.postFormBytesStrict(
-            "$baseUrl/api/v1/osd/get",
-            "hashs=$hashs",
-            5_000,
-            binder,
-            keepAlive = true,
-        )
+        if (daemonCaps.osdZ) {
+            val (raw, enc) = NxHttp.postFormBytesWithHeader(
+                "$baseUrl/api/v1/osd/get?z=1",
+                "hashs=$hashs",
+                "X-OSD-Encoding",
+                5_000,
+                binder,
+                keepAlive = true,
+            )
+            if (raw.isNotEmpty() && enc.equals("zlib", ignoreCase = true)) {
+                NxHttp.inflateZlib(raw)
+            } else {
+                raw
+            }
+        } else {
+            NxHttp.postFormBytesStrict(
+                "$baseUrl/api/v1/osd/get",
+                "hashs=$hashs",
+                5_000,
+                binder,
+                keepAlive = true,
+            )
+        }
     }
 
     /** 注入一次按键（键名见 KeyMap，X11 keysym） */
@@ -513,16 +684,20 @@ class NxCamera(
             false
         }
 
-        var cgiDirlistOk = false
-        try {
-            val cgiText = NxHttp.getText("$cgiUrl/cgi-bin/dirlist?p=", 6_000, binder)
-            cgiDirlistOk = try {
-                MiniJson.bool(MiniJson.parseObject(cgiText), "ok") == true
+        val v2Caps = if (daemonOk) probeDaemonCaps(force = true) else DaemonCaps.LEGACY_V1
+
+        var cgiDirlistOk = v2Caps.fsApi
+        if (!cgiDirlistOk) {
+            try {
+                val cgiText = NxHttp.getText("$cgiUrl/cgi-bin/dirlist?p=", 6_000, binder)
+                cgiDirlistOk = try {
+                    MiniJson.bool(MiniJson.parseObject(cgiText), "ok") == true
+                } catch (e: Exception) {
+                    false
+                }
             } catch (e: Exception) {
-                false
+                // 8080 不存在：正常，说明只装了 80 端口的 daemon
             }
-        } catch (e: Exception) {
-            // 8080 不存在：正常，说明只装了 80 端口的 daemon
         }
 
         // 目录是否可读（既可能是 CGI，也可能是 HTML 目录页回退）
@@ -573,6 +748,7 @@ class NxCamera(
             cgiDirlistOk = cgiDirlistOk,
             cgiThumbOk = thumbOk,
             notes = notes,
+            daemonCaps = v2Caps,
         )
     }
 }

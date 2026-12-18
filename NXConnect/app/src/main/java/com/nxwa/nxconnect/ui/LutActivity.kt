@@ -225,7 +225,7 @@ class LutActivity : AppCompatActivity() {
             b.emptyText.visibility = View.GONE
         }
         lifecycleScope.launch {
-            val loaded = NxLutRepo.loadState(ip)
+            val loaded = NxLutRepo.loadState(ip, camera = NxApp.camera)
             state = loaded
             b.swipe.isRefreshing = false
             b.listLoading.visibility = View.GONE
@@ -305,7 +305,7 @@ class LutActivity : AppCompatActivity() {
             }
             b.previewProgress.visibility = View.VISIBLE
             val downloaded = runCatching {
-                NxLutRepo.downloadLutSlot(ip, item.name, item.domain)
+                NxLutRepo.downloadLutSlot(ip, item.name, item.domain, camera = NxApp.camera)
             }.getOrElse { e ->
                 b.previewProgress.visibility = View.GONE
                 toast(getString(R.string.lut_preview_load_failed_fmt, e.message ?: ""))
@@ -364,7 +364,7 @@ class LutActivity : AppCompatActivity() {
         b.btnApply.isEnabled = false
         b.previewProgress.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val res = NxLutRepo.apply(ip, item.name, strengthPct)
+            val res = NxLutRepo.apply(ip, item.name, strengthPct, camera = NxApp.camera)
             b.previewProgress.visibility = View.GONE
             b.btnApply.isEnabled = true
             if (res.ok) {
@@ -380,7 +380,7 @@ class LutActivity : AppCompatActivity() {
         val ip = NxApp.cameraIp ?: return
         b.btnResetFactory.isEnabled = false
         lifecycleScope.launch {
-            val res = NxLutRepo.off(ip)
+            val res = NxLutRepo.off(ip, camera = NxApp.camera)
             b.btnResetFactory.isEnabled = true
             if (res.ok) {
                 toast(getString(R.string.lut_restored_factory))
@@ -395,7 +395,7 @@ class LutActivity : AppCompatActivity() {
         if (item.domain != NxLutRepo.Domain.STANDARD) return
         val ip = NxApp.cameraIp ?: return
         lifecycleScope.launch {
-            val res = NxLutRepo.toggleFav(ip, item.name)
+            val res = NxLutRepo.toggleFav(ip, item.name, camera = NxApp.camera)
             if (res.ok) {
                 loadCameraLuts(silentRefresh = true)
             } else {
@@ -415,9 +415,9 @@ class LutActivity : AppCompatActivity() {
         menu.setOnMenuItemClickListener { mi ->
             val ip = NxApp.cameraIp ?: return@setOnMenuItemClickListener true
             when (mi.itemId) {
-                1 -> runOp { NxLutRepo.move(ip, item.name, "top") }
-                2 -> runOp { NxLutRepo.move(ip, item.name, "up") }
-                3 -> runOp { NxLutRepo.move(ip, item.name, "down") }
+                1 -> runOp { NxLutRepo.move(ip, item.name, "top", camera = NxApp.camera) }
+                2 -> runOp { NxLutRepo.move(ip, item.name, "up", camera = NxApp.camera) }
+                3 -> runOp { NxLutRepo.move(ip, item.name, "down", camera = NxApp.camera) }
                 4 -> confirmTrash(item)
             }
             true
@@ -431,7 +431,7 @@ class LutActivity : AppCompatActivity() {
             .setTitle(R.string.lut_move_trash)
             .setMessage(getString(R.string.lut_trash_confirm_fmt, item.name))
             .setPositiveButton(R.string.lut_move_trash) { _, _ ->
-                runOp { NxLutRepo.trash(ip, item.name) }
+                runOp { NxLutRepo.trash(ip, item.name, camera = NxApp.camera) }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -448,7 +448,7 @@ class LutActivity : AppCompatActivity() {
             .setTitle(R.string.lut_trash)
             .setItems(files.toTypedArray()) { _, which ->
                 val f = files[which]
-                runOp { NxLutRepo.restoreFromTrash(ip, f) }
+                runOp { NxLutRepo.restoreFromTrash(ip, f, camera = NxApp.camera) }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -531,7 +531,7 @@ class LutActivity : AppCompatActivity() {
                 }
                 b.previewProgress.visibility = View.VISIBLE
                 lifecycleScope.launch {
-                    val res = NxLutRepo.uploadLutSlot(ip, name, slotBytes, targetDomain)
+                    val res = NxLutRepo.uploadLutSlot(ip, name, slotBytes, targetDomain, camera = NxApp.camera)
                     b.previewProgress.visibility = View.GONE
                     if (res.ok) {
                         val item = NxLutRepo.LutItem(name, targetDomain)
@@ -579,7 +579,7 @@ class LutActivity : AppCompatActivity() {
         if (f.isFile && f.length() >= NxLutCodec.TABLE_BYTES) {
             return runCatching { f.readBytes() }.getOrNull()
         }
-        val bytes = NxLutRepo.downloadStockA17(ip) ?: return null
+        val bytes = NxLutRepo.downloadStockA17(ip, camera = NxApp.camera) ?: return null
         runCatching {
             f.parentFile?.mkdirs()
             f.writeBytes(bytes)

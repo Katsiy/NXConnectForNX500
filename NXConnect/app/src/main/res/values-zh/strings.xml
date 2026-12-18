@@ -80,6 +80,7 @@
     <string name="no_photos_hint">换一个目录，或先在相机上拍几张</string>
     <string name="back">返回</string>
     <string name="image_of">%1$d / %2$d</string>
+    <string name="viewer_load_failed">这张图加载失败</string>
 
     <!-- 首页 / MainActivity -->
     <string name="local_ip_label">本机地址：%1$s</string>
@@ -108,6 +109,27 @@
     <string name="info_sd_card">SD 卡</string>
     <string name="info_uptime">运行时间</string>
     <string name="info_shell_transport">控制通道</string>
+    <string name="info_daemon">守护进程</string>
+    <string name="daemon_upgrade_btn">一键升级相机端 v2 加速守护进程</string>
+    <string name="daemon_upgrade_title">升级相机端守护进程到 v2？</string>
+    <string name="daemon_upgrade_msg">经 SSH 自动部署 175 KB 的 v2 守护进程，解锁完整能力：\n\n• 20+ fps 低延迟 NEON MJPEG 实时取景\n• 26× zlib 压缩 OSD 画面镜像\n• .SRW RAW 网格缩略图与全屏高清预览\n• 毫秒级 HTTP LUT 管理与时间同步\n\n升级前会自动永久备份原版（.bak.v1）、校验 MD5，若启动自检未通过会自动回滚原版。升级约需 3 秒，期间请勿关闭相机电源。</string>
+    <string name="daemon_upgrade_confirm">立即升级</string>
+    <string name="daemon_upgrade_running">正在升级相机端守护进程…</string>
+    <string name="daemon_step_upload">正在上传 v2 守护进程（175 KB）…</string>
+    <string name="daemon_step_verify">正在校验 MD5 完整性…</string>
+    <string name="daemon_step_restart">正在备份原版并重启服务…</string>
+    <string name="daemon_step_probe">正在验证 v2 接口响应…</string>
+    <string name="daemon_step_rollback">自检未通过，正在自动回滚至原版 v1…</string>
+    <string name="daemon_upgrade_success">相机端 v2 守护进程升级成功！</string>
+    <string name="daemon_upgrade_failed_fmt">升级失败：%1$s</string>
+    <string name="daemon_upgrade_rolled_back_fmt">v2 启动未响应（%1$s），已自动还原至原版 v1 守护进程。</string>
+    <string name="daemon_restore_btn">还原原版 v1 守护进程</string>
+    <string name="daemon_restore_title">还原相机端原版 v1 守护进程？</string>
+    <string name="daemon_restore_msg">将从备份（.bak.v1）还原原版守护进程并在 80 端口重启。</string>
+    <string name="daemon_restore_confirm">确认还原</string>
+    <string name="daemon_restore_running">正在还原原版 v1 守护进程…</string>
+    <string name="daemon_restore_success">已还原为原版 v1 守护进程</string>
+    <string name="daemon_restore_failed_fmt">还原失败：%1$s</string>
     <string name="info_mac">MAC</string>
     <string name="info_iso">ISO</string>
     <string name="info_wb">白平衡</string>

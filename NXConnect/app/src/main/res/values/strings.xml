@@ -80,6 +80,7 @@
     <string name="no_photos_hint">Try another folder, or take a few photos on the camera</string>
     <string name="back">Back</string>
     <string name="image_of">%1$d / %2$d</string>
+    <string name="viewer_load_failed">Failed to load image</string>
 
     <!-- Home / MainActivity -->
     <string name="local_ip_label">Local IP: %1$s</string>
@@ -108,6 +109,27 @@
     <string name="info_sd_card">SD Card</string>
     <string name="info_uptime">Uptime</string>
     <string name="info_shell_transport">Control Channel</string>
+    <string name="info_daemon">Daemon</string>
+    <string name="daemon_upgrade_btn">Upgrade Camera Daemon to v2</string>
+    <string name="daemon_upgrade_title">Upgrade Camera Daemon to v2?</string>
+    <string name="daemon_upgrade_msg">Installs the v2 daemon (175 KB) over SSH to unlock:\n\n• 20+ fps low-latency NEON MJPEG live view\n• 26× compressed OSD mirror\n• Instant .SRW RAW thumbnails &amp; fullscreen preview\n• Fast HTTP Metol LUT &amp; clock sync\n\nYour original v1 daemon is automatically backed up (.bak.v1), MD5-verified, and auto-rolled back if health checks fail. Do not power off the camera during the ~3-second update.</string>
+    <string name="daemon_upgrade_confirm">Upgrade Now</string>
+    <string name="daemon_upgrade_running">Upgrading camera daemon…</string>
+    <string name="daemon_step_upload">Uploading v2 daemon (175 KB)…</string>
+    <string name="daemon_step_verify">Verifying MD5 checksum…</string>
+    <string name="daemon_step_restart">Backing up v1 &amp; restarting daemon…</string>
+    <string name="daemon_step_probe">Verifying v2 capabilities…</string>
+    <string name="daemon_step_rollback">Verification failed — rolling back to v1…</string>
+    <string name="daemon_upgrade_success">Camera daemon upgraded to v2!</string>
+    <string name="daemon_upgrade_failed_fmt">Upgrade failed: %1$s</string>
+    <string name="daemon_upgrade_rolled_back_fmt">v2 failed to start (%1$s). Original v1 daemon has been restored.</string>
+    <string name="daemon_restore_btn">Restore original v1 daemon</string>
+    <string name="daemon_restore_title">Restore Original v1 Daemon?</string>
+    <string name="daemon_restore_msg">Restores your backed-up original v1 daemon (.bak.v1) and restarts it on port 80.</string>
+    <string name="daemon_restore_confirm">Restore v1</string>
+    <string name="daemon_restore_running">Restoring original v1 daemon…</string>
+    <string name="daemon_restore_success">Original v1 daemon restored</string>
+    <string name="daemon_restore_failed_fmt">Restore failed: %1$s</string>
     <string name="info_mac">MAC</string>
     <string name="info_iso">ISO</string>
     <string name="info_wb">White Balance</string>

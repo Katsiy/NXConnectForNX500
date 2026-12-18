@@ -21,15 +21,18 @@ import java.net.URL
 /** 相机侧错误（区别于手机本地网络错误，便于给用户不同的提示） */
 class NxException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-/** 一次二进制响应的结果：状态码 + Content-Type + 字节 */
+/** 一次二进制响应的结果：状态码 + Content-Type + 字节 + 小写响应头 */
 class NxBinary(
     val code: Int,
     val contentType: String?,
     val bytes: ByteArray,
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val isJpeg: Boolean
         get() = contentType?.contains("image/jpeg", ignoreCase = true) == true ||
             (bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte())
+
+    fun header(name: String): String? = headers[name.lowercase()]
 }
 
 /**
@@ -72,6 +75,33 @@ object NxHttp {
         return conn
     }
 
+    internal fun openStream(
+        url: String,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        binder: HttpBinder,
+    ): HttpURLConnection {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = connectTimeoutMs
+        conn.readTimeout = readTimeoutMs
+        conn.instanceFollowRedirects = true
+        conn.useCaches = false
+        conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("Connection", "close")
+        binder.bind(conn)
+        return conn
+    }
+
+    private fun extractHeaders(conn: HttpURLConnection): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for ((k, v) in conn.headerFields) {
+            if (k != null && !v.isNullOrEmpty()) {
+                out[k.lowercase()] = v.first()
+            }
+        }
+        return out
+    }
+
     suspend fun getBytes(
         url: String,
         timeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
@@ -86,7 +116,7 @@ object NxHttp {
                 conn.errorStream ?: conn.inputStream
             }
             val body = stream?.use { it.readBytes() } ?: ByteArray(0)
-            NxBinary(code, conn.contentType, body)
+            NxBinary(code, conn.contentType, body, extractHeaders(conn))
         } catch (e: IOException) {
             throw NxException("请求失败：$url（${e.message}）", e)
         } finally {
@@ -254,7 +284,24 @@ object NxHttp {
         timeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
         binder: HttpBinder = HttpBinder.None,
         keepAlive: Boolean = false,
-    ): ByteArray = withContext(Dispatchers.IO) {
+    ): ByteArray = postFormBytesWithHeader(
+        url = url,
+        formBody = formBody,
+        headerName = null,
+        timeoutMs = timeoutMs,
+        binder = binder,
+        keepAlive = keepAlive,
+    ).first
+
+    /** POST 表单并返回 `(body, 指定响应头值)`；用于 v2 OSD 检测 `X-OSD-Encoding: zlib`。 */
+    suspend fun postFormBytesWithHeader(
+        url: String,
+        formBody: String,
+        headerName: String?,
+        timeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+        binder: HttpBinder = HttpBinder.None,
+        keepAlive: Boolean = false,
+    ): Pair<ByteArray, String?> = withContext(Dispatchers.IO) {
         val body = formBody.toByteArray(Charsets.UTF_8)
         val conn = open(url, timeoutMs, binder, keepAlive)
         var fullyRead = false
@@ -269,15 +316,64 @@ object NxHttp {
             if (code !in 200..299) {
                 throw NxException("相机返回 HTTP $code：POST $url")
             }
+            val headerVal = headerName?.let { conn.getHeaderField(it) }
             val bytes = conn.inputStream.use { it.readBytes() }
             fullyRead = true
-            bytes
+            bytes to headerVal
         } catch (e: NxException) {
             throw e
         } catch (e: IOException) {
             throw NxException("POST 请求失败：$url（${e.message}）", e)
         } finally {
             if (!keepAlive || !fullyRead) conn.disconnect()
+        }
+    }
+
+    /** POST 原始字节（用于 v2 LUT 上传/操作与时间同步等 JSON API）。 */
+    suspend fun postBytes(
+        url: String,
+        body: ByteArray = ByteArray(0),
+        contentType: String = "application/octet-stream",
+        timeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
+        binder: HttpBinder = HttpBinder.None,
+    ): NxBinary = withContext(Dispatchers.IO) {
+        val conn = open(url, timeoutMs, binder, keepAlive = false)
+        try {
+            conn.instanceFollowRedirects = false
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", contentType)
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { if (body.isNotEmpty()) it.write(body) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val respBytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            NxBinary(code, conn.contentType, respBytes, extractHeaders(conn))
+        } catch (e: IOException) {
+            throw NxException("POST 请求失败：$url（${e.message}）", e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** 解压 RFC 1950 zlib 数据（v2 守护进程 `POST /api/v1/osd/get?z=1`）。 */
+    fun inflateZlib(compressed: ByteArray): ByteArray {
+        val inflater = java.util.zip.Inflater()
+        try {
+            inflater.setInput(compressed)
+            val out = java.io.ByteArrayOutputStream(maxOf(compressed.size * 8, 64 * 1024))
+            val buf = ByteArray(32 * 1024)
+            while (!inflater.finished()) {
+                val n = inflater.inflate(buf)
+                if (n == 0) {
+                    if (inflater.needsInput() || inflater.needsDictionary()) break
+                } else {
+                    out.write(buf, 0, n)
+                }
+            }
+            return out.toByteArray()
+        } finally {
+            inflater.end()
         }
     }
 

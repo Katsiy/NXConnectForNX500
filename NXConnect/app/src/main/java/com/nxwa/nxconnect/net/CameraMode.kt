@@ -54,6 +54,7 @@ data class CameraCapabilities(
     val cgiDirlistOk: Boolean,
     val cgiThumbOk: Boolean,
     val notes: List<String> = emptyList(),
+    val daemonCaps: DaemonCaps = DaemonCaps.LEGACY_V1,
 ) {
     val summary: String
         get() = buildString {

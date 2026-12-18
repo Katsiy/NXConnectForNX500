@@ -6,9 +6,12 @@
  */
 package com.nxwa.nxconnect.lut
 
+import com.nxwa.nxconnect.data.MiniJson
+import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxShell
 import com.nxwa.nxconnect.net.NxSsh
 import java.io.IOException
+import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -76,9 +79,22 @@ object NxLutRepo {
             res.ok && res.output.contains("METOL_LUT_OK")
         }
 
-    /** Loads status, standard list (with favorites & order), V-Log list, and trash in one SSH session. */
-    suspend fun loadState(ip: String, sshPort: Int = NxShell.SSH_PORT): CameraLutState =
+    /** Loads status, standard list (with favorites & order), V-Log list, and trash (v2 HTTP fast path -> SSH fallback). */
+    suspend fun loadState(
+        ip: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): CameraLutState =
         withContext(Dispatchers.IO) {
+            if (camera != null && camera.daemonCaps.lut) {
+                val httpState = runCatching {
+                    val r = camera.httpGet("/api/v1/lut/state", 8_000)
+                    if (r.code == 200 && r.bytes.isNotEmpty()) {
+                        parseStateJson(r.bytes.toString(Charsets.UTF_8))
+                    } else null
+                }.getOrNull()
+                if (httpState != null) return@withContext httpState
+            }
             val script = buildString {
                 append("if [ ! -x $LUT_SCRIPT ]; then echo __NO_METOL__; exit 0; fi; ")
                 append("echo __STATUS__; sh $LUT_SCRIPT status 2>&1; ")
@@ -106,6 +122,65 @@ object NxLutRepo {
             }
             parseStateOutput(res.output)
         }
+
+    /** Parses v2 daemon `GET /api/v1/lut/state` JSON response. */
+    internal fun parseStateJson(json: String): CameraLutState {
+        val o = MiniJson.parseObject(json)
+        if (MiniJson.bool(o, "supported") != true) {
+            return CameraLutState(
+                supported = false,
+                activeLabel = null,
+                stockPresent = false,
+                standard = emptyList(),
+                vlog = emptyList(),
+                trashFiles = emptyList(),
+            )
+        }
+        val activeLabel = MiniJson.str(o, "active")?.takeIf { it.isNotBlank() }
+        val stockPresent = MiniJson.bool(o, "stock") == true
+        val activeBase = when {
+            activeLabel == null -> null
+            activeLabel.startsWith("strength:") -> activeLabel.removePrefix("strength:").substringBefore('@')
+            activeLabel.startsWith("mix:") || activeLabel.startsWith("blend:") -> null
+            else -> activeLabel
+        }
+        val stdItems = mutableListOf<LutItem>()
+        val seenStd = linkedSetOf<String>()
+        for (raw in MiniJson.arr(o["standard"]).orEmpty()) {
+            val m = MiniJson.obj(raw) ?: continue
+            val name = MiniJson.str(m, "name")?.trim().orEmpty()
+            if (name.isEmpty() || name.startsWith('_') || !seenStd.add(name)) continue
+            stdItems += LutItem(
+                name = name,
+                domain = Domain.STANDARD,
+                favorite = MiniJson.bool(m, "fav") == true,
+                active = (name == activeBase),
+            )
+        }
+        val vlogItems = MiniJson.stringList(o["vlog"])
+            .distinct()
+            .filter { it.isNotBlank() && !it.startsWith('_') }
+            .map { name ->
+                LutItem(
+                    name = name,
+                    domain = Domain.VLOG,
+                    favorite = false,
+                    active = (name == activeBase),
+                )
+            }
+        val trashFiles = MiniJson.stringList(o["trash"])
+            .filter { it.endsWith(".bin") || it.endsWith(".cube") }
+            .sorted()
+
+        return CameraLutState(
+            supported = true,
+            activeLabel = activeLabel,
+            stockPresent = stockPresent,
+            standard = stdItems,
+            vlog = vlogItems,
+            trashFiles = trashFiles,
+        )
+    }
 
     internal fun parseStateOutput(output: String): CameraLutState {
         if (output.contains("__NO_METOL__")) {
@@ -188,14 +263,31 @@ object NxLutRepo {
         )
     }
 
-    /** Downloads a native 19,712 B `.bin` table for phone preview (compiles `.cube` on camera if only `.cube` exists). */
+    /** Downloads a native 19,712 B `.bin` table for phone preview (v2 HTTP fast path -> SSH fallback). */
     suspend fun downloadLutSlot(
         ip: String,
         name: String,
         domain: Domain,
         sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
     ): ByteArray = withContext(Dispatchers.IO) {
         require(NxLutCodec.isValidLutName(name)) { "Invalid LUT name: $name" }
+        if (camera != null && camera.daemonCaps.lut) {
+            val dom = if (domain == Domain.VLOG) "vlog" else "std"
+            val r = runCatching {
+                camera.httpGet("/api/v1/lut/file?name=${enc(name)}&domain=$dom", 12_000)
+            }.getOrNull()
+            if (r != null && r.code == 200 && r.bytes.isNotEmpty()) {
+                return@withContext if (r.header("X-LUT-Format").equals("cube", ignoreCase = true)) {
+                    NxLutCodec.compileCubeToNativeSlot(NxLutCodec.parseCube(r.bytes.toString(Charsets.UTF_8)))
+                } else {
+                    if (!NxLutCodec.isValidNativeSlot(r.bytes)) {
+                        throw IOException("Unexpected LUT size: ${r.bytes.size} bytes")
+                    }
+                    r.bytes
+                }
+            }
+        }
         val ssh = openSsh(ip, sshPort)
         ssh.use { s ->
             val binPath = if (domain == Domain.VLOG) "$VLOG_DIR/$name.bin" else "$LOOKS_DIR/$name.bin"
@@ -221,8 +313,20 @@ object NxLutRepo {
     }
 
     /** Downloads camera factory A17 table (`_stock_A17.bin`) if present, or returns null. */
-    suspend fun downloadStockA17(ip: String, sshPort: Int = NxShell.SSH_PORT): ByteArray? =
+    suspend fun downloadStockA17(
+        ip: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): ByteArray? =
         withContext(Dispatchers.IO) {
+            if (camera != null && camera.daemonCaps.lut) {
+                val r = runCatching {
+                    camera.httpGet("/api/v1/lut/file?domain=stock", 8_000)
+                }.getOrNull()
+                if (r != null) {
+                    return@withContext if (r.code == 200 && NxLutCodec.isValidNativeSlot(r.bytes)) r.bytes else null
+                }
+            }
             try {
                 val ssh = openSsh(ip, sshPort)
                 ssh.use { s ->
@@ -236,11 +340,20 @@ object NxLutRepo {
             }
         }
 
-    suspend fun apply(ip: String, name: String, strengthPct: Int = 100, sshPort: Int = NxShell.SSH_PORT): OpResult =
+    suspend fun apply(
+        ip: String,
+        name: String,
+        strengthPct: Int = 100,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult =
         withContext(Dispatchers.IO) {
             if (!NxLutCodec.isValidLutName(name)) return@withContext OpResult(false, "Invalid LUT name")
             val pct = strengthPct.coerceIn(0, 100)
-            if (pct == 0) return@withContext off(ip, sshPort)
+            if (pct == 0) return@withContext off(ip, sshPort, camera)
+            if (camera != null && camera.daemonCaps.lut) {
+                httpOp(camera, "/api/v1/lut/apply?name=${enc(name)}&strength=$pct")?.let { return@withContext it }
+            }
             val cmd = if (pct >= 100) {
                 "sh $LUT_SCRIPT apply '$name' 2>&1"
             } else {
@@ -250,28 +363,69 @@ object NxLutRepo {
             runLutCmd(ip, cmd, sshPort)
         }
 
-    suspend fun off(ip: String, sshPort: Int = NxShell.SSH_PORT): OpResult =
-        runLutCmd(ip, "sh $LUT_SCRIPT off 2>&1", sshPort)
+    suspend fun off(
+        ip: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult {
+        if (camera != null && camera.daemonCaps.lut) {
+            httpOp(camera, "/api/v1/lut/off")?.let { return it }
+        }
+        return runLutCmd(ip, "sh $LUT_SCRIPT off 2>&1", sshPort)
+    }
 
-    suspend fun toggleFav(ip: String, name: String, sshPort: Int = NxShell.SSH_PORT): OpResult {
+    suspend fun toggleFav(
+        ip: String,
+        name: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult {
         if (!NxLutCodec.isValidLutName(name)) return OpResult(false, "Invalid LUT name")
+        if (camera != null && camera.daemonCaps.lut) {
+            httpOp(camera, "/api/v1/lut/fav?name=${enc(name)}")?.let { return it }
+        }
         return runLutCmd(ip, "sh $LUT_SCRIPT fav '$name' 2>&1", sshPort)
     }
 
-    suspend fun move(ip: String, name: String, direction: String, sshPort: Int = NxShell.SSH_PORT): OpResult {
+    suspend fun move(
+        ip: String,
+        name: String,
+        direction: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult {
         if (!NxLutCodec.isValidLutName(name)) return OpResult(false, "Invalid LUT name")
         require(direction in setOf("up", "down", "top")) { "Invalid move direction: $direction" }
+        if (camera != null && camera.daemonCaps.lut) {
+            httpOp(camera, "/api/v1/lut/move?name=${enc(name)}&dir=$direction")?.let { return it }
+        }
         return runLutCmd(ip, "sh $LUT_SCRIPT move '$name' $direction 2>&1", sshPort)
     }
 
-    suspend fun trash(ip: String, name: String, sshPort: Int = NxShell.SSH_PORT): OpResult {
+    suspend fun trash(
+        ip: String,
+        name: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult {
         if (!NxLutCodec.isValidLutName(name)) return OpResult(false, "Invalid LUT name")
+        if (camera != null && camera.daemonCaps.lut) {
+            httpOp(camera, "/api/v1/lut/del?name=${enc(name)}")?.let { return it }
+        }
         return runLutCmd(ip, "sh $LUT_SCRIPT del '$name' 2>&1; rm -f /tmp/nxui-look.rec", sshPort)
     }
 
-    suspend fun restoreFromTrash(ip: String, fileName: String, sshPort: Int = NxShell.SSH_PORT): OpResult {
+    suspend fun restoreFromTrash(
+        ip: String,
+        fileName: String,
+        sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
+    ): OpResult {
         if (fileName.contains('/') || fileName.contains("..") || fileName.contains('\'')) {
             return OpResult(false, "Invalid filename")
+        }
+        if (camera != null && camera.daemonCaps.lut) {
+            httpOp(camera, "/api/v1/lut/restore?file=${enc(fileName)}")?.let { return it }
         }
         val cmd = "mv -f '$TRASH_DIR/$fileName' '$LOOKS_DIR/$fileName' && sync && " +
             "rm -f /tmp/nxui-look.rec && sh $LUT_SCRIPT index 2>&1"
@@ -288,12 +442,18 @@ object NxLutRepo {
         slotBytes: ByteArray,
         domain: Domain = Domain.STANDARD,
         sshPort: Int = NxShell.SSH_PORT,
+        camera: NxCamera? = null,
     ): OpResult = withContext(Dispatchers.IO) {
         if (!NxLutCodec.isValidImportName(name)) {
             return@withContext OpResult(false, "Name must be 1–24 chars (A-Z, 0-9, _, -)")
         }
         if (!NxLutCodec.isValidNativeSlot(slotBytes)) {
             return@withContext OpResult(false, "Invalid slot size: ${slotBytes.size}")
+        }
+        if (camera != null && camera.daemonCaps.lut) {
+            val dom = if (domain == Domain.VLOG) "vlog" else "std"
+            httpOp(camera, "/api/v1/lut/upload?name=${enc(name)}&domain=$dom", slotBytes)
+                ?.let { return@withContext it }
         }
         val targetDir = if (domain == Domain.VLOG) VLOG_DIR else LOOKS_DIR
         val dst = "$targetDir/$name.bin"
@@ -309,6 +469,32 @@ object NxLutRepo {
             OpResult(false, e.message ?: e.javaClass.simpleName)
         }
     }
+
+    private suspend fun httpOp(
+        camera: NxCamera,
+        pathAndQuery: String,
+        body: ByteArray = ByteArray(0),
+    ): OpResult? = try {
+        val r = camera.httpPost(pathAndQuery, body = body, timeoutMs = 15_000)
+        if (r.code == 404) {
+            null // allow SSH fallback if daemon endpoint is absent
+        } else {
+            val text = r.bytes.toString(Charsets.UTF_8)
+            val o = runCatching { MiniJson.parseObject(text) }.getOrNull()
+            if (o != null) {
+                OpResult(
+                    ok = MiniJson.bool(o, "ok") == true,
+                    message = MiniJson.str(o, "msg") ?: if (r.code in 200..299) "OK" else "HTTP ${r.code}",
+                )
+            } else {
+                OpResult(r.code in 200..299, text.take(120).ifBlank { "HTTP ${r.code}" })
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     private suspend fun runLutCmd(ip: String, cmd: String, sshPort: Int): OpResult =
         withContext(Dispatchers.IO) {

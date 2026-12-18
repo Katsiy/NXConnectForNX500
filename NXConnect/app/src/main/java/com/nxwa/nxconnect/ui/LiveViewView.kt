@@ -13,6 +13,7 @@ package com.nxwa.nxconnect.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -23,6 +24,8 @@ import android.view.View
 import com.nxwa.nxconnect.NxApp
 import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.media.Nv12Decoder
+import com.nxwa.nxconnect.net.MjpegStream
+import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxHttp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -139,6 +142,173 @@ class LiveViewView @JvmOverloads constructor(
                 return@launch
             }
 
+            if (!camera.hasProbedCaps) {
+                camera.probeDaemonCaps()
+            }
+
+            if (camera.daemonCaps.mjpeg) {
+                val fellBack = runMjpegPipeline(camera)
+                if (!fellBack) return@launch
+            }
+
+            runNv12Pipeline(camera)
+        }
+    }
+
+    /**
+     * v2 守护进程 NEON MJPEG 连续流管线：
+     *  - IO 协程全速排空 TCP 接收缓冲并投入 `Channel.CONFLATED`（只保留最新一帧，绝不积压旧帧）；
+     *  - Default 协程异步解码 JPEG（复用 `inBitmap` 双缓冲零 GC），主线程零阻塞渲染；
+     *  - HQ 走 720×480 `q=68`（~11 KB/帧），LQ 走 360×240 `q=62` `scale=2`（~4.5 KB/帧，超低延迟）。
+     *
+     * @return true 表示端点不可用（404/503），调用方应回落到 v1 NV12 管线。
+     */
+    private suspend fun runMjpegPipeline(camera: NxCamera): Boolean {
+        var failures = 0
+        var fellBack = false
+
+        try {
+            while (scope.isActive) {
+                val wantLow = lowQuality
+                val q = if (wantLow) 62 else 68
+                val scale = if (wantLow) 2 else 1
+                val fpsTarget = if (minFrameIntervalMs > 0L) {
+                    (1000L / minFrameIntervalMs).toInt().coerceIn(5, 25)
+                } else {
+                    if (wantLow) 30 else 25
+                }
+                var qualityChanged = false
+                val latestJpeg = Channel<ByteArray>(Channel.CONFLATED)
+
+                try {
+                    coroutineScope {
+                        val decodeJob = launch(Dispatchers.Default) {
+                            var backBitmap: Bitmap? = null
+                            var frames = 0
+                            var lastFpsAt = SystemClock.elapsedRealtime()
+                            var firstFrame = true
+
+                            for (jpegBytes in latestJpeg) {
+                                val opts = BitmapFactory.Options().apply {
+                                    inMutable = true
+                                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                                    val reuse = backBitmap
+                                    if (reuse != null && !reuse.isRecycled && reuse !== frontBitmap) {
+                                        inBitmap = reuse
+                                    }
+                                }
+                                val decoded = try {
+                                    BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts)
+                                } catch (_: IllegalArgumentException) {
+                                    opts.inBitmap = null
+                                    BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts)
+                                } ?: continue
+
+                                decoded.density = Bitmap.DENSITY_NONE
+                                val prevFront = frontBitmap
+                                val dispW = decoded.width * scale
+                                val dispH = decoded.height * scale
+                                val geomChanged = displaySourceW != dispW || displaySourceH != dispH
+                                displaySourceW = dispW
+                                displaySourceH = dispH
+                                frontBitmap = decoded
+                                backBitmap = if (prevFront != null && !prevFront.isRecycled &&
+                                    prevFront.isMutable && prevFront !== decoded &&
+                                    prevFront.width == decoded.width && prevFront.height == decoded.height
+                                ) {
+                                    prevFront
+                                } else {
+                                    null
+                                }
+
+                                if (geomChanged) {
+                                    withContext(Dispatchers.Main.immediate) { updateViewport() }
+                                }
+                                postInvalidate()
+
+                                frames++
+                                val now = SystemClock.elapsedRealtime()
+                                val window = now - lastFpsAt
+                                if (firstFrame || geomChanged || window >= 1000L) {
+                                    val fps = frames * 1000.0 / window.coerceAtLeast(1L)
+                                    val qLabel = context.getString(
+                                        if (wantLow) R.string.quality_lq else R.string.quality_hq,
+                                    )
+                                    val status = "$qLabel · MJPEG · " + String.format(Locale.US, "%.1f fps", fps)
+                                    withContext(Dispatchers.Main.immediate) {
+                                        liveFps = fps
+                                        onStatus?.invoke(status)
+                                    }
+                                    frames = 0
+                                    lastFpsAt = now
+                                    firstFrame = false
+                                }
+                            }
+                        }
+
+                        try {
+                            camera.streamMjpeg(quality = q, fps = fpsTarget, scale = scale) { bytes, length ->
+                                if (lowQuality != wantLow) {
+                                    qualityChanged = true
+                                    throw QualitySwitchException()
+                                }
+                                failures = 0
+                                latestJpeg.trySend(bytes.copyOf(length))
+                            }
+                        } finally {
+                            latestJpeg.close()
+                        }
+                        decodeJob.join()
+                    }
+                    // 正常 EOF，轻等后重连
+                    if (!qualityChanged) delay(120L)
+                } catch (_: QualitySwitchException) {
+                    continue
+                } catch (e: MjpegStream.UnsupportedException) {
+                    NxApp.log("MJPEG 端点不可用（HTTP ${e.statusCode}），回落到 v1 NV12")
+                    fellBack = true
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failures++
+                    val reason = context.getString(
+                        R.string.lv_request_failed_fmt,
+                        e.message ?: e.javaClass.simpleName,
+                    )
+                    if (failures >= MAX_CONSECUTIVE_FAILURES) {
+                        withContext(Dispatchers.Main.immediate) { stop(reason) }
+                        return false
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        onStatus?.invoke(
+                            context.getString(
+                                R.string.lv_retrying_fmt,
+                                "$failures/$MAX_CONSECUTIVE_FAILURES",
+                            ),
+                        )
+                    }
+                    NxApp.log(reason)
+                    delay(250L)
+                } finally {
+                    latestJpeg.close()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            NxApp.log("MJPEG 取景异常：${t.javaClass.simpleName}: ${t.message}")
+            runCatching {
+                com.nxwa.nxconnect.CrashLog.record(NxApp.ctx(), "LiveViewView-MJPEG", t)
+            }
+            stop(context.getString(R.string.lv_stopped_error_fmt, t.javaClass.simpleName))
+        }
+        return fellBack
+    }
+
+    private class QualitySwitchException : Exception()
+
+    private suspend fun runNv12Pipeline(camera: NxCamera) {
             // 双缓冲池：2 个 ReusableBuffer 在 Fetch 与 Decode 之间循环流转，零大对象分配
             val freeBuffers = Channel<NxHttp.ReusableBuffer>(2)
             freeBuffers.trySend(NxHttp.ReusableBuffer(520 * 1024))
@@ -311,7 +481,6 @@ class LiveViewView @JvmOverloads constructor(
                 filledFrames.close()
                 freeBuffers.close()
             }
-        }
     }
 
     private suspend fun pace(started: Long, retryDelay: Long = 0L) {

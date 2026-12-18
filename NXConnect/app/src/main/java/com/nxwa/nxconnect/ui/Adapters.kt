@@ -19,6 +19,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.nxwa.nxconnect.NxApp
 import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.data.MediaEntry
 import kotlinx.coroutines.CoroutineScope
@@ -185,12 +186,23 @@ class MediaAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val entry = getItem(position)
+        val canThumbRaw = entry.isRaw && (NxApp.camera?.daemonCaps?.rawThumb == true)
         holder.name.text = if (entry.sizeText != null) "${entry.name} · ${entry.sizeText}" else entry.name
-        holder.badge.visibility = if (entry.isVideo) View.VISIBLE else View.GONE
+        when {
+            entry.isVideo -> {
+                holder.badge.text = "▶"
+                holder.badge.visibility = View.VISIBLE
+            }
+            canThumbRaw -> {
+                holder.badge.text = "RAW"
+                holder.badge.visibility = View.VISIBLE
+            }
+            else -> holder.badge.visibility = View.GONE
+        }
         holder.check.visibility = if (entry.relPath in selected) View.VISIBLE else View.GONE
 
-        // RAW 与视频取不到缩略图：显示带标识的占位格，而不是灰块
-        val needsPlaceholder = entry.isRaw || entry.isVideo
+        // 视频与旧版固件下的 RAW 取不到缩略图：显示带标识的占位格；v2 守护进程下 RAW 可直接预览内嵌图
+        val needsPlaceholder = entry.isVideo || (entry.isRaw && !canThumbRaw)
         if (needsPlaceholder) {
             val ctx = holder.itemView.context
             holder.binder.clear()

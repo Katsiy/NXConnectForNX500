@@ -15,7 +15,7 @@
 > 详见 [docs/model-compatibility.md](docs/model-compatibility.md)。
 
 [![build](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml/badge.svg)](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml)
-![tests](https://img.shields.io/badge/tests-155%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-175%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-AGPL--3.0-blue)
 
 ---
@@ -25,15 +25,16 @@
 
 | 功能 | 说明 |
 |---|---|
-| **相册浏览** | 按目录浏览相机 SD 卡，网格显示缩略图 |
-| **下载** | 原图与 RAW（SRW）下载，带进度 |
-| **实时取景** | 相机画面实时投到手机，两档画质 |
-| **快门** | 对焦 + 释放 |
-| **B 门长曝光** | App 内计时，可同时关闭相机屏幕省电/避免漏光 |
-| **相机屏幕镜像** | **把相机自己的屏幕投到手机上，并能用手机按键操作相机菜单**  |
+| **相册浏览与 RAW 预览** | 按目录浏览相机 SD 卡；搭配 v2 守护进程可**零解码直出 `.SRW` RAW 网格缩略图与 1616×1080 全屏高清预览**（零黑屏渐进加载 + 邻页预取） |
+| **下载** | 原图与 RAW（SRW）原片下载，带进度 |
+| **实时取景** | 搭配 v2 守护进程走 **NEON MJPEG 连续流（~20 fps 低延迟，HQ 720×480 / LQ 360×240）**；旧版固件自动回退双线程 NV12 |
+| **Metol LUT 工作室** | 手机端实时预览相机内 3D LUT（按住对比原图、0–100% 强度滑块）、收藏/排序/回收站、导入本地 `.cube` 编译上传 |
+| **快门 / B 门长曝光** | 对焦 + 释放；B 门支持 App 内计时与关屏省电 |
+| **相机屏幕镜像（OSD）** | **把相机自己的屏幕投到手机上并操作相机菜单**；v2 下支持 **26× zlib 压缩** |
+| **一键升级相机端 v2 守护进程** | App 内置 175 KB v2 二进制，连接后可经 SSH **一键自动备份原版（`.bak.v1`）→ MD5 校验 → 原子部署 → 自检（失败自动回滚）**，随时支持一键还原原版 v1（源码与补丁见 [camera-daemon/](camera-daemon/)） |
 | **遥控按键** | 30 个按键（P/A/S/M、ISO、白平衡、测光、转盘……），映射自相机机身实体键 |
-| **自动同步时间** | 连接后静默同步相机时钟（优先走 SSH 22，老版自动回退 Telnet 23） |
-| **直读拍摄参数** | 主界面显示真实 ISO、白平衡、测光、驱动、画质、对焦模式（相机给的原始枚举值，不靠屏幕镜像猜）。**前提较严**：需相机端 SSH 22 或 Telnet 23 可用，且 `st cap` 只在**相机 app 未运行**时才有输出 —— 实际属于诊断性质，正常拍摄时不会出现 |
+| **自动同步时间** | 连接后静默同步相机时钟（v2 优先走 HTTP 毫秒同步，老版走 SSH 22 → Telnet 23 回退） |
+| **直读拍摄参数** | 主界面显示真实 ISO、白平衡、测光、驱动、画质、对焦模式（需 SSH 22 / Telnet 23） |
 
 程序主界面
 
@@ -113,7 +114,7 @@ App 把这张画面叠加在实时取景之上，于是你能一边看构图、�
 git clone https://github.com/Katsiy/NXConnectForNX500.git
 cd NXConnectForNX500/NXConnect
 
-# 单元测试（155 个）
+# 单元测试（175 个）
 ./gradlew :app:testDebugUnitTest
 
 # 构建
