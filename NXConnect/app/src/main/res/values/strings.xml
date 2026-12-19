@@ -383,4 +383,59 @@
     <string name="lut_import_dialog_title_fmt">Upload to Camera (%1$s)</string>
     <string name="lut_upload_to_camera">Upload</string>
     <string name="lut_upload_success_fmt">Uploaded %1$s to camera</string>
+
+    <!-- Auto-Transfer (v2 fs_events SSE) -->
+    <string name="auto_transfer_title">Auto-Transfer</string>
+    <string name="auto_transfer_sub_off">Tap to stream new shots to phone</string>
+    <string name="auto_transfer_sub_connecting_fmt">%1$s · Connecting…</string>
+    <string name="auto_transfer_sub_listening_fmt">%1$s · Waiting for shots</string>
+    <string name="auto_transfer_sub_synced_fmt">%1$s · %2$d synced (%3$s)</string>
+    <string name="auto_transfer_badge_on">ON</string>
+    <string name="auto_transfer_mode_jpg">JPG only</string>
+    <string name="auto_transfer_mode_jpg_raw">JPG + RAW (.SRW)</string>
+    <string name="auto_transfer_mode_preview">HD Preview (~600 KB)</string>
+    <string name="auto_transfer_dialog_title">Auto-Transfer Mode</string>
+    <string name="auto_transfer_start">Start</string>
+    <string name="auto_transfer_stop">Stop</string>
+    <string name="auto_transfer_apply">Update Mode</string>
+    <string name="auto_transfer_started_fmt">Auto-Transfer started (%1$s)</string>
+    <string name="auto_transfer_stopped">Auto-Transfer stopped</string>
+    <string name="auto_transfer_notif_channel_name">Auto-Transfer</string>
+    <string name="auto_transfer_notif_channel_desc">Automatically receive new photos from camera</string>
+    <string name="auto_transfer_notif_listening_fmt">Listening (%1$s)</string>
+    <string name="auto_transfer_notif_reconnecting">Reconnecting to camera…</string>
+    <string name="auto_transfer_notif_downloading_fmt">Receiving %1$s…</string>
+    <string name="auto_transfer_notif_synced_fmt">Synced %1$d · %2$s</string>
+    <string name="auto_transfer_notif_unsupported">Camera daemon does not support auto-transfer</string>
+    <string name="auto_transfer_sub_receiving_fmt">Receiving %1$s · %2$d%% · %3$s</string>
+    <string name="auto_transfer_sub_receiving_indet_fmt">Receiving %1$s…</string>
+    <string name="auto_transfer_queue_suffix_fmt"> (+%1$d queued)</string>
+    <string name="gallery_dl_progress_fmt">Downloading %1$d/%2$d · %3$s</string>
+    <string name="gallery_dl_stats_fmt">%1$d%% · %2$s</string>
+    <string name="transfer_overlay_title">Transfers</string>
+    <string name="transfer_overlay_collapse">Collapse</string>
+    <string name="stack_title">Multi-Frame Denoise</string>
+    <string name="stack_tile_sub">Offline burst stacking for high-ISO photos</string>
+    <string name="stack_empty_hint">Pick 2–16 burst photos from your phone\nto denoise high-ISO grain offline</string>
+    <string name="stack_pick_photos">Pick Photos</string>
+    <string name="stack_selected_none">No photos selected</string>
+    <string name="stack_selected_fmt">%1$d photos · %2$d×%3$d</string>
+    <string name="stack_selected_iso_fmt">%1$d photos · %2$d×%3$d · ISO %4$d</string>
+    <string name="stack_preset_static">Static</string>
+    <string name="stack_preset_balanced">Balanced</string>
+    <string name="stack_preset_moving">Anti-Ghost</string>
+    <string name="stack_start">Start Denoise</string>
+    <string name="stack_cancel">Cancel</string>
+    <string name="stack_save">Save to Gallery</string>
+    <string name="stack_compare_hold">Hold: Original</string>
+    <string name="stack_badge_original">Original (Ref)</string>
+    <string name="stack_badge_denoised_fmt">Denoised (%1$d frames)</string>
+    <string name="stack_stage_analyzing_fmt">Analyzing sharpness %1$d/%2$d…</string>
+    <string name="stack_stage_aligning_fmt">Aligning frame %1$d/%2$d…</string>
+    <string name="stack_stage_merging_fmt">Linear merging %1$d%%…</string>
+    <string name="stack_done_fmt">Done · %1$d/%2$d frames · σ=%3$.1f · %4$.1fs</string>
+    <string name="stack_done_rejected_fmt">Done · %1$d/%2$d frames (%3$d blurry skipped) · σ=%4$.1f · %5$.1fs</string>
+    <string name="stack_need_two">Please select at least 2 photos</string>
+    <string name="stack_saved_fmt">Saved to %1$s</string>
+    <string name="stack_failed_fmt">Stacking failed: %1$s</string>
 </resources>

@@ -1,18 +1,26 @@
-﻿diff --git a/nx-remote-controller-daemon/api_server.c b/nx-remote-controller-daemon/api_server.c
-index eb96ade..b532152 100644
+diff --git a/nx-remote-controller-daemon/api_server.c b/nx-remote-controller-daemon/api_server.c
+index eb96ade..6908fdd 100644
 --- a/nx-remote-controller-daemon/api_server.c
 +++ b/nx-remote-controller-daemon/api_server.c
-@@ -6,6 +6,9 @@
+@@ -1,3 +1,6 @@
++#include <netinet/tcp.h>
++#include <sys/socket.h>
++
+ #include "api_server.h"
+ #include "command.h"
+ #include "input.h"
+@@ -6,6 +9,10 @@
  #include "liveview.h"
  #include "mongoose.h"
  #include "network.h"
++#include "nx_events.h"
 +#include "nx_ext.h"
 +#include "nx_fs.h"
 +#include "nx_mjpeg.h"
  #include "nx_model.h"
  #include "osd.h"
  #include "shutter.h"
-@@ -143,6 +146,25 @@ static void handle_liveview_api(struct mg_connection *nc,
+@@ -143,6 +150,27 @@ static void handle_liveview_api(struct mg_connection *nc,
          liveview_http_send(nc, hm, false);
      } else if (mg_vcmp(func, "get_low") == 0) {
          liveview_http_send(nc, hm, true);
@@ -33,12 +41,14 @@ index eb96ade..b532152 100644
 +        nx_fs_handle_dirlist(nc, hm);
 +    } else if (mg_vcmp(func, "thumb") == 0) {
 +        nx_fs_handle_thumb(nc, hm);
++    } else if (mg_vcmp(func, "events") == 0) {
++        nx_events_handle_sse(nc, hm);
 +    } else {
 +        send_404(nc);
      }
  }
  
-@@ -202,16 +224,27 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
+@@ -202,16 +230,36 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
      static const struct mg_str lcd_prefix = MG_MK_STR("lcd/");
      static const struct mg_str led_prefix = MG_MK_STR("led/");
      static const struct mg_str shutter_prefix = MG_MK_STR("shutter/");
@@ -50,11 +60,20 @@ index eb96ade..b532152 100644
      struct mg_str func;
  
      switch (ev) {
++        case MG_EV_ACCEPT: {
++            int sndbuf = 262144;
++            int nodelay = 1;
++            setsockopt(nc->sock, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
++            setsockopt(nc->sock, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
++            break;
++        }
 +        case MG_EV_POLL:
 +            nx_mjpeg_on_poll(nc);
++            nx_events_on_poll(nc);
 +            break;
 +        case MG_EV_CLOSE:
 +            nx_mjpeg_on_close(nc);
++            nx_events_on_close(nc);
 +            break;
          case MG_EV_HTTP_REQUEST:
              if (has_prefix(&hm->uri, &api_prefix)) {
@@ -67,7 +86,7 @@ index eb96ade..b532152 100644
                      func.p = uri.p + camera_prefix.len;
                      func.len = uri.len - camera_prefix.len;
                      handle_camera_api(nc, hm, &func);
-@@ -239,6 +272,20 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
+@@ -239,6 +287,20 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
                      func.p = uri.p + shutter_prefix.len;
                      func.len = uri.len - shutter_prefix.len;
                      handle_shutter_api(nc, hm, &func);
@@ -88,7 +107,7 @@ index eb96ade..b532152 100644
                  }
  
              } else {
-@@ -263,7 +310,10 @@ bool api_server_run(void)
+@@ -263,7 +325,10 @@ bool api_server_run(void)
      s_http_server_opts.document_root = web_root;
      s_http_server_opts.enable_directory_listing = "yes";
  
@@ -100,7 +119,7 @@ index eb96ade..b532152 100644
      if (nc == NULL) {
          print_error("mg_bind() failed!");
          mg_mgr_free(&mgr);
-@@ -271,14 +321,19 @@ bool api_server_run(void)
+@@ -271,14 +336,20 @@ bool api_server_run(void)
      }
      mg_set_protocol_http_websocket(nc);
  
@@ -121,6 +140,7 @@ index eb96ade..b532152 100644
 +            }
          }
 -        mg_mgr_poll(&mgr, 1000);
++        nx_events_poll_inotify();
 +        mg_mgr_poll(&mgr, nx_mjpeg_has_clients() ? 8 : 200);
      }
  
@@ -262,10 +282,10 @@ index 09e1581..f99270d 100644
  
  #endif
 diff --git a/nx-remote-controller-daemon/main.c b/nx-remote-controller-daemon/main.c
-index 33fcb81..874463e 100644
+index 33fcb81..316d8e4 100644
 --- a/nx-remote-controller-daemon/main.c
 +++ b/nx-remote-controller-daemon/main.c
-@@ -1,10 +1,15 @@
+@@ -1,10 +1,16 @@
  #include <signal.h>
 +#include <stdio.h>
 +#include <stdlib.h>
@@ -277,11 +297,12 @@ index 33fcb81..874463e 100644
  #include "input.h"
  #include "liveview.h"
  #include "network.h"
++#include "nx_events.h"
 +#include "nx_mjpeg.h"
  #include "nx_model.h"
  #include "osd.h"
  #include "util.h"
-@@ -17,8 +22,20 @@ int main(int argc, char **argv)
+@@ -17,8 +23,20 @@ int main(int argc, char **argv)
      signal(SIGPIPE, SIG_IGN);
      signal(SIGCHLD, SIG_IGN);
  
@@ -303,11 +324,12 @@ index 33fcb81..874463e 100644
  
      while (true) {
          ip_addr = network_get_wifi_ip_address();
-@@ -28,18 +45,23 @@ int main(int argc, char **argv)
+@@ -28,18 +46,25 @@ int main(int argc, char **argv)
          }
  
          liveview_init();
 +        nx_mjpeg_init();
++        nx_events_init();
          osd_init();
 -        network_init();
 -        gallery_init();
@@ -323,6 +345,7 @@ index 33fcb81..874463e 100644
  
          result = api_server_run();
  
++        nx_events_destroy();
 +        nx_mjpeg_destroy();
          liveview_destroy();
          osd_destroy();

@@ -41,6 +41,13 @@ class ZoomImageView @JvmOverloads constructor(
 
     private val lastTouch = PointF()
     private var dragging = false
+    private var keepMatrixOnNextSet = false
+
+    /** 替换同尺寸对比图时保持当前缩放与平移位置不跳动 */
+    fun setImageBitmapKeepingMatrix(bitmap: android.graphics.Bitmap) {
+        keepMatrixOnNextSet = true
+        setImageBitmap(bitmap)
+    }
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -114,7 +121,13 @@ class ZoomImageView @JvmOverloads constructor(
     }
 
     override fun setImageDrawable(drawable: Drawable?) {
+        val keep = keepMatrixOnNextSet
+        keepMatrixOnNextSet = false
         super.setImageDrawable(drawable)
+        if (keep && width > 0 && height > 0) {
+            imageMatrix = matrix
+            return
+        }
         if (width > 0 && height > 0) {
             fitToView()
         } else {

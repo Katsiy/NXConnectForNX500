@@ -438,6 +438,25 @@ class NxCamera(
         onFrame = onFrame,
     )
 
+    /** v2 新照片 SSE 事件流地址（默认从当前游标尾部开始，仅推送之后新拍的照片）。 */
+    fun eventsUrl(since: Long? = null): String =
+        if (since != null && since >= 0L) "$baseUrl/api/v1/fs/events?since=$since"
+        else "$baseUrl/api/v1/fs/events"
+
+    /** 消费 v2 新照片 SSE 推送流，支持 `Last-Event-ID` 断线补发。 */
+    suspend fun streamPhotoEvents(
+        lastEventId: Long? = null,
+        since: Long? = null,
+        onConnected: () -> Unit = {},
+        onEvent: suspend (PhotoEvent) -> Unit,
+    ) = PhotoEventStream.stream(
+        url = eventsUrl(since),
+        lastEventId = lastEventId,
+        binder = binder,
+        onConnected = onConnected,
+        onEvent = onEvent,
+    )
+
     /** v2 毫秒级 HTTP 时间同步（替代 SSH date -s）。 */
     suspend fun syncTimeHttp(
         wallTime: String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

@@ -383,4 +383,59 @@
     <string name="lut_import_dialog_title_fmt">上传到相机（%1$s）</string>
     <string name="lut_upload_to_camera">上传</string>
     <string name="lut_upload_success_fmt">已上传 %1$s 到相机</string>
+
+    <!-- 边拍边传（v2 fs_events SSE） -->
+    <string name="auto_transfer_title">边拍边传</string>
+    <string name="auto_transfer_sub_off">点击开启，拍照后自动传至手机</string>
+    <string name="auto_transfer_sub_connecting_fmt">%1$s · 连接中…</string>
+    <string name="auto_transfer_sub_listening_fmt">%1$s · 等待新照片</string>
+    <string name="auto_transfer_sub_synced_fmt">%1$s · 已传 %2$d 张（%3$s）</string>
+    <string name="auto_transfer_badge_on">运行中</string>
+    <string name="auto_transfer_mode_jpg">仅 JPG 原图</string>
+    <string name="auto_transfer_mode_jpg_raw">JPG + RAW（.SRW）</string>
+    <string name="auto_transfer_mode_preview">高清预览（约 600 KB）</string>
+    <string name="auto_transfer_dialog_title">边拍边传模式</string>
+    <string name="auto_transfer_start">开始传输</string>
+    <string name="auto_transfer_stop">停止传输</string>
+    <string name="auto_transfer_apply">切换模式</string>
+    <string name="auto_transfer_started_fmt">已开启边拍边传（%1$s）</string>
+    <string name="auto_transfer_stopped">已停止边拍边传</string>
+    <string name="auto_transfer_notif_channel_name">边拍边传</string>
+    <string name="auto_transfer_notif_channel_desc">拍照后自动从相机接收新照片</string>
+    <string name="auto_transfer_notif_listening_fmt">等待新照片（%1$s）</string>
+    <string name="auto_transfer_notif_reconnecting">正在重连相机…</string>
+    <string name="auto_transfer_notif_downloading_fmt">正在接收 %1$s…</string>
+    <string name="auto_transfer_notif_synced_fmt">已接收 %1$d 张 · %2$s</string>
+    <string name="auto_transfer_notif_unsupported">当前相机守护进程不支持边拍边传</string>
+    <string name="auto_transfer_sub_receiving_fmt">正在接收 %1$s · %2$d%% · %3$s</string>
+    <string name="auto_transfer_sub_receiving_indet_fmt">正在接收 %1$s…</string>
+    <string name="auto_transfer_queue_suffix_fmt">（队列 +%1$d）</string>
+    <string name="gallery_dl_progress_fmt">正在下载 %1$d/%2$d · %3$s</string>
+    <string name="gallery_dl_stats_fmt">%1$d%% · %2$s</string>
+    <string name="transfer_overlay_title">传输进度</string>
+    <string name="transfer_overlay_collapse">收起</string>
+    <string name="stack_title">多帧降噪合成</string>
+    <string name="stack_tile_sub">离线对齐融合高 ISO 连拍照片，支持放大对比</string>
+    <string name="stack_empty_hint">从手机相册选择 2–16 张连拍照片\n离线合成压制高 ISO 噪点</string>
+    <string name="stack_pick_photos">选择照片</string>
+    <string name="stack_selected_none">未选择照片</string>
+    <string name="stack_selected_fmt">已选 %1$d 张 · %2$d×%3$d</string>
+    <string name="stack_selected_iso_fmt">已选 %1$d 张 · %2$d×%3$d · ISO %4$d</string>
+    <string name="stack_preset_static">静态夜景</string>
+    <string name="stack_preset_balanced">均衡</string>
+    <string name="stack_preset_moving">防鬼影</string>
+    <string name="stack_start">开始合成</string>
+    <string name="stack_cancel">取消</string>
+    <string name="stack_save">保存到相册</string>
+    <string name="stack_compare_hold">按住对比原图</string>
+    <string name="stack_badge_original">单帧原图（参考帧）</string>
+    <string name="stack_badge_denoised_fmt">多帧降噪（%1$d 帧）</string>
+    <string name="stack_stage_analyzing_fmt">正在评估清晰度 %1$d/%2$d…</string>
+    <string name="stack_stage_aligning_fmt">正在对齐 %1$d/%2$d…</string>
+    <string name="stack_stage_merging_fmt">线性光域融合中 %1$d%%…</string>
+    <string name="stack_done_fmt">合成完成 · %1$d/%2$d 帧 · σ=%3$.1f · %4$.1fs</string>
+    <string name="stack_done_rejected_fmt">合成完成 · %1$d/%2$d 帧（剔除 %3$d 张糊片）· σ=%4$.1f · %5$.1fs</string>
+    <string name="stack_need_two">请至少选择 2 张连拍照片</string>
+    <string name="stack_saved_fmt">已保存到 %1$s</string>
+    <string name="stack_failed_fmt">合成失败：%1$s</string>
 </resources>

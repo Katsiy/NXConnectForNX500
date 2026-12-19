@@ -31,6 +31,7 @@ class NxApp : Application() {
         NetworkBinder.appContext = this
         NxShell.socketFactoryProvider = { NetworkBinder.boundNetwork?.socketFactory }
         NxShell.logger = { msg -> log(msg) }
+        com.nxwa.nxconnect.ui.TransferOverlay.install(this)
         Log.i(TAG, "NX 连接启动 v${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP})")
     }
 

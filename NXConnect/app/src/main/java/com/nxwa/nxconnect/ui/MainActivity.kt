@@ -27,6 +27,7 @@ import com.nxwa.nxconnect.R
 import com.nxwa.nxconnect.data.CameraOverview
 import com.nxwa.nxconnect.databinding.ActivityMainBinding
 import com.nxwa.nxconnect.lut.NxLutRepo
+import com.nxwa.nxconnect.net.AutoTransferMode
 import com.nxwa.nxconnect.net.CameraDiscovery
 import com.nxwa.nxconnect.net.CameraMode
 import com.nxwa.nxconnect.net.NetworkBinder
@@ -34,6 +35,7 @@ import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxCapdtmReader
 import com.nxwa.nxconnect.net.NxDaemonUpdater
 import com.nxwa.nxconnect.net.NxShell
+import com.nxwa.nxconnect.transfer.AutoTransferService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         b.btnDetect.setOnClickListener { detect() }
         b.btnConnect.setOnClickListener { connect(b.ipInput.text?.toString().orEmpty()) }
         b.btnDisconnect.setOnClickListener {
+            AutoTransferService.stop(this)
             NxApp.disconnect()
             refreshConnectedUi()
             toast(getString(R.string.status_disconnected))
@@ -119,9 +122,17 @@ class MainActivity : AppCompatActivity() {
         b.btnLut.setOnClickListener {
             startActivity(Intent(this, LutActivity::class.java))
         }
+        b.btnStack.setOnClickListener {
+            startActivity(Intent(this, StackActivity::class.java))
+        }
+        b.btnAutoTransfer.setOnClickListener { showAutoTransferDialog() }
         b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
         b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
         b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
+
+        lifecycleScope.launch {
+            AutoTransferService.state.collect { renderAutoTransferTile(it) }
+        }
 
         askNotificationPermission()
         showCrashReportIfAny()
@@ -186,13 +197,94 @@ class MainActivity : AppCompatActivity() {
             loadOverview(autoSyncTime = true)
             probeMetolLutSupport()
             probeDaemonUpgradeStatus()
+            renderAutoTransferTile(AutoTransferService.state.value)
         } else {
             status(getString(R.string.status_not_connected))
             b.infoTable.removeAllViews()
             b.infoNotes.visibility = View.GONE
             b.infoDivider.visibility = View.GONE
             b.daemonActionRow.visibility = View.GONE
+            b.btnAutoTransfer.visibility = View.GONE
         }
+    }
+
+    private fun autoTransferModeLabel(mode: AutoTransferMode): String = when (mode) {
+        AutoTransferMode.JPG_ONLY -> getString(R.string.auto_transfer_mode_jpg)
+        AutoTransferMode.JPG_AND_RAW -> getString(R.string.auto_transfer_mode_jpg_raw)
+        AutoTransferMode.PREVIEW_ONLY -> getString(R.string.auto_transfer_mode_preview)
+    }
+
+    private fun formatSpeed(bytesPerSec: Long): String = when {
+        bytesPerSec >= 1024L * 1024L -> "%.1f MB/s".format(bytesPerSec / 1024.0 / 1024.0)
+        bytesPerSec >= 1024L -> "%d KB/s".format(bytesPerSec / 1024L)
+        else -> "%d B/s".format(bytesPerSec.coerceAtLeast(0L))
+    }
+
+    private fun renderAutoTransferTile(st: AutoTransferService.State) {
+        val supported = NxApp.camera?.daemonCaps?.fsEvents == true
+        b.btnAutoTransfer.visibility = if (NxApp.isConnected && supported) View.VISIBLE else View.GONE
+        b.autoTransferBadge.visibility = if (st.running) View.VISIBLE else View.GONE
+        val activeFile = st.activeFileName
+        if (st.running && activeFile != null) {
+            val pct = st.progressPercent
+            b.autoTransferProgress.visibility = View.VISIBLE
+            b.autoTransferProgress.isIndeterminate = pct < 0
+            if (pct >= 0) b.autoTransferProgress.progress = pct
+            val base = if (pct >= 0) {
+                getString(R.string.auto_transfer_sub_receiving_fmt, activeFile, pct, formatSpeed(st.speedBytesPerSec))
+            } else {
+                getString(R.string.auto_transfer_sub_receiving_indet_fmt, activeFile)
+            }
+            val queueSuffix = if (st.queuedCount > 0) {
+                getString(R.string.auto_transfer_queue_suffix_fmt, st.queuedCount)
+            } else {
+                ""
+            }
+            b.autoTransferSub.text = base + queueSuffix
+            return
+        }
+        b.autoTransferProgress.visibility = View.GONE
+        b.autoTransferSub.text = when {
+            !st.running -> getString(R.string.auto_transfer_sub_off)
+            !st.connected -> getString(R.string.auto_transfer_sub_connecting_fmt, autoTransferModeLabel(st.mode))
+            st.transferredCount > 0 && st.lastPhotoName != null -> getString(
+                R.string.auto_transfer_sub_synced_fmt,
+                autoTransferModeLabel(st.mode),
+                st.transferredCount,
+                st.lastPhotoName,
+            )
+            else -> getString(R.string.auto_transfer_sub_listening_fmt, autoTransferModeLabel(st.mode))
+        }
+    }
+
+    private fun showAutoTransferDialog() {
+        val prefs = getSharedPreferences("nx", MODE_PRIVATE)
+        val st = AutoTransferService.state.value
+        val modes = AutoTransferMode.entries
+        val labels = modes.map { autoTransferModeLabel(it) }.toTypedArray()
+        val initial = if (st.running) st.mode else AutoTransferMode.fromPref(prefs.getString("auto_transfer_mode", null))
+        var chosenIdx = modes.indexOf(initial).coerceAtLeast(0)
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.auto_transfer_dialog_title)
+            .setSingleChoiceItems(labels, chosenIdx) { _, which -> chosenIdx = which }
+            .setPositiveButton(
+                if (st.running) R.string.auto_transfer_apply else R.string.auto_transfer_start,
+            ) { _, _ ->
+                val mode = modes[chosenIdx]
+                prefs.edit().putString("auto_transfer_mode", mode.prefValue).apply()
+                AutoTransferService.start(this, mode)
+                toast(getString(R.string.auto_transfer_started_fmt, autoTransferModeLabel(mode)))
+            }
+            .setNegativeButton(R.string.cancel, null)
+
+        if (st.running) {
+            builder.setNeutralButton(R.string.auto_transfer_stop) { _, _ ->
+                AutoTransferService.stop(this)
+                toast(getString(R.string.auto_transfer_stopped))
+            }
+        }
+        builder.show()
     }
 
     private fun probeMetolLutSupport() {

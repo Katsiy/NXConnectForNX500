@@ -20,6 +20,7 @@ data class DaemonCaps(
     val mjpeg: Boolean = false,
     val osdZ: Boolean = false,
     val fsApi: Boolean = false,
+    val fsEvents: Boolean = false,
     val rawThumb: Boolean = false,
     val lut: Boolean = false,
     val timeSync: Boolean = false,
@@ -31,6 +32,7 @@ data class DaemonCaps(
         if (osdZ) add("OSD-Z")
         if (rawThumb) add("RAW")
         if (lut) add("LUT")
+        if (fsEvents) add("SSE")
     }
 
     companion object {
@@ -45,6 +47,7 @@ data class DaemonCaps(
                 mjpeg = MiniJson.bool(o, "mjpeg") == true,
                 osdZ = MiniJson.bool(o, "osd_z") == true,
                 fsApi = MiniJson.bool(o, "fs_api") == true,
+                fsEvents = MiniJson.bool(o, "fs_events") == true,
                 rawThumb = MiniJson.bool(o, "raw_thumb") == true,
                 lut = MiniJson.bool(o, "lut") == true,
                 timeSync = MiniJson.bool(o, "time_sync") == true,

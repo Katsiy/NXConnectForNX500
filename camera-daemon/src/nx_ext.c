@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "api_server.h"
+#include "nx_events.h"
 #include "nx_ext.h"
 #include "nx_mjpeg.h"
 #include "util.h"
@@ -218,10 +219,11 @@ void nx_ext_handle_caps(struct mg_connection *nc, struct http_message *hm)
     int n = snprintf(body, sizeof(body),
                      "{\"version\":2,\"daemon\":\"nx-rc-v2\","
                      "\"mjpeg\":%s,\"osd_z\":%s,"
-                     "\"fs_api\":true,\"raw_thumb\":true,"
+                     "\"fs_api\":true,\"fs_events\":%s,\"raw_thumb\":true,"
                      "\"lut\":%s,\"time_sync\":true}",
                      nx_mjpeg_is_available() ? "true" : "false",
                      nx_zlib_available() ? "true" : "false",
+                     nx_events_is_available() ? "true" : "false",
                      has_lut_script() ? "true" : "false");
     send_json(nc, 200, body, (size_t)n);
 }
