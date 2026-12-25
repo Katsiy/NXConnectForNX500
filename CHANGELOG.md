@@ -4,6 +4,46 @@
 
 ---
 
+## 2.0.0
+
+### 重大里程碑：五端全平台齐发（Android / iOS / Windows / Linux / macOS）
+
+- **KMP `:core` 共享核心架构**：将协议、发现、LUT 17³ 编解码、OSD 校验、NV12 解码、快门音预设、Reframe 8181 客户端等纯逻辑抽离为 Kotlin Multiplatform `:core` 模块，Android 与桌面端共用同一套经过严格单测的核心层。
+- **全新三端统一品牌图标**：2048px 超采样重绘银黑微单机身 + 陶土橙快门圈/指示点 + 青/琥珀双层镀膜 6 叶光圈镜头，去除旧版暗蓝方底与第三方字样，同步覆盖 Android 自适应/单色主题图标、iOS 1024×1024 RGB `AppIcon`、Windows `.ico`、macOS `.icns` 与 Linux `.png`。
+
+### Android：5 板块底部导航与现代视觉焕新
+
+- 告别旧版首页堆叠，重构为与 iOS / Windows 架构一致的 **5 板块底部导航**（`连接` / `相册` / `取景` / `边拍边传` / `工具`）：
+  - `连接`：精简为标题、内联状态卡、发现/连接卡、机身信息与折叠帮助。
+  - `相册`：直拉相机 DCIM 目录列表，点选直进对应照片网格（`EXTRA_FOLDER`）。
+  - `取景`：显示机型/分辨率/能力标签，提供对焦 / 快门 / 静音快门快捷按钮与全屏遥控入口。
+  - `边拍边传`：完整内联仪表盘（状态灯、进度条、分段筛选、3 列统计与最近文件）。
+  - `工具`：汇集 LUT 工坊、自定义快门声、离线多帧降噪与外观切换（`跟随系统 / 浅色 / 深色`）。
+- 修复首屏昼夜切换颜色残留与弹窗闪烁问题（`TintUtil` 改传 Activity `context`，主题切换 `post` 执行，并保留当前所在 Tab）。
+- 全二级页面统一暖白 `#F6F6F4` / 哑光黑 `#0E0E10` + 细描边圆角卡片体系，修复 LUT `activeBadge` 与降噪 `previewBadge` 对比度问题。
+
+### iOS（原生 SwiftUI，免 SSH / 支持免费 Apple ID 侧载）
+
+- **全套 v1.2 功能补齐**：
+  - 实时取景改用原生 **`NWConnection` TCP 直连**（`TCP_NODELAY`、锁定 Wi-Fi、绕开 `URLSession` multipart 缓冲），实机秒连流畅出画面。
+  - 新增 **OSD 相机屏幕镜像叠层**（RFC 1950 + Adler-32 校验解压、严格 120 哈希、纯黑透明）、**点击触控注入**、**B 门长曝光计时器**（强制先松 `S2` 再松 `S1`）与 **44/43 键完整遥控面板**。
+  - 新增 **LUT 工作室**（17³ CrCbY 实时预览、内置样图 / 相册图 / 相机缩略图、0–100% 滑条对比、48 条 LRU 缓存、`.cube` 17³/33³/65³ 编译上传、收藏/排序/回收站）。
+  - 升级 **相册多选批量下载**（目录统计、长按多选、悬浮进度条）与 **边拍边传**（1024px 最新照片低内存预览 + 120 条传输日志）。
+  - 新增 **离线多帧高感降噪（Stack）**（流式控内存防 Jetsam、SAD 对齐、抗鬼影融合、保留 EXIF/GPS）。
+- 修复 iOS 26 全面屏上下黑边问题（改用自适应日夜 `LaunchScreen.storyboard` 与移除 XcodeGen `info:` 覆盖块），`en` ↔ `zh-Hans` **272 / 272 键 100% 对齐**。
+
+### 桌面端（Windows / Linux / macOS — Compose Multiplatform Desktop）
+
+- **内存占用大幅优化**：G1GC 周期回收参数、相册 96 张 LRU 缩略图上限、`ImageIO` `sourceSubsampling` 大图下采样及 Skia `Image` 显式释放（空载 WS **542.8 MB → 251.6 MB**，Private **817.9 MB → 353.4 MB**）。
+- 完整支持 **Windows / Linux / macOS** 三端：自动适配系统深色模式、文件管理器定位（Explorer / Finder / xdg-open）、防火墙提示、`.ico` / `.icns` / `.png` 图标。
+- 新增 `.github/workflows/desktop-release.yml` CI 构建矩阵（`v*` 标签自动编译 Windows portable `.zip`、Linux `.tar.gz` + `.deb`、macOS `.dmg`）。
+
+### 测试与构建
+
+- **213 项单元测试全绿**（`:core:testDebugUnitTest` 16、`:core:jvmTest` 163、`:app:testDebugUnitTest` 25、`:desktop:test` 9），`:app:lintVitalRelease` 0 致命错误。
+
+---
+
 ## 1.2.0
 
 ### 新增：四态固件自动识别与纯 Reframe 8181 无线相簿直连

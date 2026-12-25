@@ -1,7 +1,12 @@
 # NXConnectForNX500
 
-**把三星 NX500 相机连上 Android 手机** —— 浏览 SD 卡、下载照片与 RAW、实时取景、
-遥控快门与 B 门长曝光、**镜像相机屏幕并用手机操作相机菜单**。
+**把三星 NX500 相机连上 Android / iOS / Windows / Linux / macOS** —— 浏览 SD 卡、下载照片与 RAW、低延迟实时取景、
+遥控快门与 B 门长曝光、**镜像相机屏幕并触控操作相机菜单**、Metol LUT 工作室、自定义快门声与离线多帧高感降噪。
+
+> **跨平台支持一览（v2.0.0）**
+> - **Android**（7.0+，API 24+）：5 板块底部导航（连接 / 相册 / 取景 / 边拍边传 / 工具），支持 SSH 22 → Telnet 23、一键升级 v2 守护进程。
+> - **iOS**（16.0+）：原生 SwiftUI（纯 HTTP 免 SSH，支持 AltStore / Sideloadly 免费 Apple ID 侧载），`NWConnection` 原生 TCP 实时取景，含 OSD、B 门、`.cube` LUT 预览与离线多帧降噪。
+> - **Windows / Linux / macOS**：基于 Compose Multiplatform Desktop（JVM 21）与共享 KMP `:core`，支持多网卡探测、联机热文件夹、实时 LUT 工坊、OSD 触控与 28MP 多帧降噪。
 
 > **机型兼容性**
 > NX1 的底层与 NX500 基本一致，因此应该也可直接使用本项目。
@@ -15,7 +20,7 @@
 > 详见 [docs/model-compatibility.md](docs/model-compatibility.md)。
 
 [![build](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml/badge.svg)](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml)
-![tests](https://img.shields.io/badge/tests-204%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-213%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MITNC--1.0-blue)
 
 ---

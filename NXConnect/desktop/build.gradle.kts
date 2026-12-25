@@ -57,7 +57,7 @@ compose.desktop {
                 else -> targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             }
             packageName = "NXConnect Desktop"
-            packageVersion = "1.2.0"
+            packageVersion = "2.0.0"
             vendor = "nxwa"
             description = "Samsung NX500 photo transfer, tethered hot-folder & remote control"
             modules("java.desktop", "java.prefs", "java.logging", "java.naming")
@@ -127,7 +127,7 @@ tasks.register("packagePortable") {
             jpackageExe.absolutePath,
             "--type", "app-image",
             "--name", "NXConnect Desktop",
-            "--app-version", "1.2.0",
+            "--app-version", "2.0.0",
             "--vendor", "nxwa",
             "--icon", iconFile.absolutePath,
             "--input", inputDir.absolutePath,
