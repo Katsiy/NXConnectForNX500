@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ============ Brand & Accent (Warm Neutral Camera Companion - Light) ============ -->
+    <!-- ============ Brand & Accent (Warm Paper / Terracotta - Light) ============ -->
     <color name="nx_primary">#B34F22</color>
     <color name="nx_on_primary">#FFFFFF</color>
     <color name="nx_primary_container">#FBE8DF</color>
@@ -39,11 +39,15 @@
 
     <!-- ============ Semantic ============ -->
     <color name="nx_ok">#177549</color>
+    <color name="nx_ok_container">#DCF3E6</color>
+    <color name="nx_ok_stroke">#B4E3C9</color>
     <color name="nx_warn">#925E12</color>
+    <color name="nx_warn_container">#F7EBD3</color>
     <color name="nx_shutter_red">#D93838</color>
     <color name="nx_text_dim">#5A5A60</color>
-    <color name="nx_text_note">#686870</color>
+    <color name="nx_text_note">#606068</color>
     <color name="nx_scrim_pill">#B8141416</color>
+    <color name="nx_dot_halo">#E8E8E3</color>
 
     <!-- ============ Legacy Aliases ============ -->
     <color name="nx_accent">#B34F22</color>

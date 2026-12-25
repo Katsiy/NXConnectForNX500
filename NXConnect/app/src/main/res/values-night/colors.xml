@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ============ Brand & Accent (Matte Graphite Camera Companion - Night) ============ -->
+    <!-- ============ Brand & Accent (Matte Obsidian / Warm Copper - Night) ============ -->
     <color name="nx_primary">#E88D5A</color>
     <color name="nx_on_primary">#2B1205</color>
     <color name="nx_primary_container">#472414</color>
@@ -39,11 +39,15 @@
 
     <!-- ============ Semantic ============ -->
     <color name="nx_ok">#4CD68A</color>
+    <color name="nx_ok_container">#143324</color>
+    <color name="nx_ok_stroke">#22553C</color>
     <color name="nx_warn">#EAB95A</color>
+    <color name="nx_warn_container">#3E2F11</color>
     <color name="nx_shutter_red">#FF5252</color>
     <color name="nx_text_dim">#A1A1AA</color>
-    <color name="nx_text_note">#8A8A94</color>
+    <color name="nx_text_note">#94949E</color>
     <color name="nx_scrim_pill">#B80C0C0E</color>
+    <color name="nx_dot_halo">#28282E</color>
 
     <!-- ============ Legacy Aliases ============ -->
     <color name="nx_accent">#E88D5A</color>

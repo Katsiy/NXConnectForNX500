@@ -263,9 +263,10 @@ class ShutterSoundActivity : AppCompatActivity() {
         }
         lastState = st
         b.statusSummary.setTextColor(ContextCompat.getColor(this, R.color.nx_on_surface))
-        b.statusSummary.text = if (st.customFormat != null) {
+        val customFormat = st.customFormat
+        b.statusSummary.text = if (customFormat != null) {
             val kb = (st.customBytes / 1024L).coerceAtLeast(1L)
-            getString(R.string.sound_state_custom_fmt, st.customFormat.ext.uppercase(), kb)
+            getString(R.string.sound_state_custom_fmt, customFormat.ext.uppercase(), kb)
         } else {
             getString(R.string.sound_state_stock)
         }

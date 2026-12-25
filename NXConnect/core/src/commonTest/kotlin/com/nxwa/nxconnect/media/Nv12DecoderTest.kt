@@ -11,11 +11,11 @@
  */
 package com.nxwa.nxconnect.media
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 取景解码测试。
@@ -69,9 +69,9 @@ class Nv12DecoderTest {
         val data = buildFrame(4, 4, 76, 84, 255)
         val px = Nv12Decoder.decodeToArgb(data, spec(4, 4, false))
         val p = px[0]
-        assertTrue("R 应接近 255，实际 ${red(p)}", red(p) >= 253)
-        assertTrue("G 应接近 0，实际 ${green(p)}", green(p) <= 2)
-        assertTrue("B 应接近 0，实际 ${blue(p)}", blue(p) <= 2)
+        assertTrue(red(p) >= 253, "R 应接近 255，实际 ${red(p)}")
+        assertTrue(green(p) <= 2, "G 应接近 0，实际 ${green(p)}")
+        assertTrue(blue(p) <= 2, "B 应接近 0，实际 ${blue(p)}")
     }
 
     @Test
@@ -80,9 +80,9 @@ class Nv12DecoderTest {
         val data = buildFrame(4, 4, 29, 255, 107)
         val px = Nv12Decoder.decodeToArgb(data, spec(4, 4, false))
         val p = px[0]
-        assertTrue("R 应接近 0，实际 ${red(p)}", red(p) <= 2)
-        assertTrue("G 应接近 0，实际 ${green(p)}", green(p) <= 2)
-        assertTrue("B 应接近 255，实际 ${blue(p)}", blue(p) >= 253)
+        assertTrue(red(p) <= 2, "R 应接近 0，实际 ${red(p)}")
+        assertTrue(green(p) <= 2, "G 应接近 0，实际 ${green(p)}")
+        assertTrue(blue(p) >= 253, "B 应接近 255，实际 ${blue(p)}")
     }
 
     @Test
@@ -107,7 +107,7 @@ class Nv12DecoderTest {
         val data = buildFrame(4, 4, 128, 128, 128)
         val reuse = IntArray(16)
         val px = Nv12Decoder.decodeToArgb(data, spec(4, 4, false), reuse)
-        assertTrue("应复用传入数组", px === reuse)
+        assertTrue(px === reuse, "应复用传入数组")
     }
 
     @Test
@@ -115,7 +115,7 @@ class Nv12DecoderTest {
         val data = buildFrame(4, 4, 128, 128, 128)
         val tooSmall = IntArray(4)
         val px = Nv12Decoder.decodeToArgb(data, spec(4, 4, false), tooSmall)
-        assertTrue("不应复用太小的数组", px !== tooSmall)
+        assertTrue(px !== tooSmall, "不应复用太小的数组")
         assertEquals(16, px.size)
     }
 
@@ -139,12 +139,12 @@ class Nv12DecoderTest {
             seenSizes[size] = Triple(w, h, low)
 
             val spec = Nv12Decoder.FrameSpec.detect(size)
-            assertNotNull("长度 $size 应能识别", spec)
-            assertEquals(w, spec!!.width)
+            assertNotNull(spec, "长度 $size 应能识别")
+            assertEquals(w, spec.width)
             assertEquals(h, spec.height)
             assertEquals(low, spec.low)
         }
-        assertEquals("应有 10 种互不冲突的规格", 10, seenSizes.size)
+        assertEquals(10, seenSizes.size, "应有 10 种互不冲突的规格")
     }
 
     @Test
@@ -191,7 +191,7 @@ class Nv12DecoderTest {
                 kotlin.math.abs(blue(p) - refB),
             )
         }
-        assertTrue("最大偏差应 <= 2，实际 $maxDiff", maxDiff <= 2)
+        assertTrue(maxDiff <= 2, "最大偏差应 <= 2，实际 $maxDiff")
     }
 
     // ------------------------------------------------ 越界回归（用户实测报过）
@@ -217,14 +217,14 @@ class Nv12DecoderTest {
             for (i in 0 until size) data[i] = ((i * 7) % 256).toByte()
 
             val a = Nv12Decoder.decode(data)
-            assertNotNull("${w}x$h low=$low 应能识别规格", a)
-            assertEquals("${w}x$h low=$low 输出像素数", w * h, a!!.pixels.size)
+            assertNotNull(a, "${w}x$h low=$low 应能识别规格")
+            assertEquals(w * h, a.pixels.size, "${w}x$h low=$low 输出像素数")
 
             assertEquals(w * h, Nv12Decoder.decode(data, IntArray(w * h))!!.pixels.size)
             // 传更大的数组时按设计会**复用**它（少一次分配），所以长度是传入的那个
             val reused = Nv12Decoder.decode(data, IntArray(w * h + 1000))!!.pixels
-            assertTrue("应按设计复用更大的数组", reused.size == w * h + 1000)
-            assertEquals("过小的数组必须新建而不是越界写", w * h, Nv12Decoder.decode(data, IntArray(4))!!.pixels.size)
+            assertTrue(reused.size == w * h + 1000, "应按设计复用更大的数组")
+            assertEquals(w * h, Nv12Decoder.decode(data, IntArray(4))!!.pixels.size, "过小的数组必须新建而不是越界写")
             assertEquals(w * h, Nv12Decoder.decodeToArgb(data, Nv12Decoder.FrameSpec(w, h, low)).size)
         }
     }
@@ -255,9 +255,9 @@ class Nv12DecoderTest {
     fun `259200 字节必须识别为 720x480 低画质`() {
         val spec = Nv12Decoder.FrameSpec.detect(259200)
         assertNotNull(spec)
-        assertEquals(720, spec!!.width)
+        assertEquals(720, spec.width)
         assertEquals(480, spec.height)
-        assertTrue("必须是低画质，否则 UV 读取会越界", spec.low)
+        assertTrue(spec.low, "必须是低画质，否则 UV 读取会越界")
         assertEquals(259200, Nv12Decoder.FrameSpec.expectedSize(720, 480, true))
     }
 
@@ -275,23 +275,23 @@ class Nv12DecoderTest {
 
         val r1 = runCatching { Nv12Decoder.decode(data) }
         assertTrue(
-            "自动识别路径不应抛异常，实际：${r1.exceptionOrNull()}",
             r1.isSuccess,
+            "自动识别路径不应抛异常，实际：${r1.exceptionOrNull()}",
         )
         assertEquals(720 * 480, r1.getOrNull()?.pixels?.size)
-        assertTrue("259200 应识别为低画质", r1.getOrNull()?.spec?.low == true)
+        assertTrue(r1.getOrNull()?.spec?.low == true, "259200 应识别为低画质")
 
         // 复用数组（长度正好 w*h，比 data 大）
         val r2 = runCatching { Nv12Decoder.decode(data, IntArray(720 * 480)) }
-        assertTrue("带复用数组不应抛异常：${r2.exceptionOrNull()}", r2.isSuccess)
+        assertTrue(r2.isSuccess, "带复用数组不应抛异常：${r2.exceptionOrNull()}")
 
         // 显式低画质规格
         val r3 = runCatching { Nv12Decoder.decodeToArgb(data, Nv12Decoder.FrameSpec(720, 480, true)) }
-        assertTrue("显式低画质不应抛异常：${r3.exceptionOrNull()}", r3.isSuccess)
+        assertTrue(r3.isSuccess, "显式低画质不应抛异常：${r3.exceptionOrNull()}")
 
         // 误判成高画质：必须靠越界兜底退化为灰度，而不是崩
         val r4 = runCatching { Nv12Decoder.decodeToArgb(data, Nv12Decoder.FrameSpec(720, 480, false)) }
-        assertTrue("误判规格也必须被兜住：${r4.exceptionOrNull()}", r4.isSuccess)
+        assertTrue(r4.isSuccess, "误判规格也必须被兜住：${r4.exceptionOrNull()}")
         assertEquals(720 * 480, r4.getOrNull()?.size)
     }
 
@@ -307,12 +307,12 @@ class Nv12DecoderTest {
         val yH = h / 2
         val uvW = w / 2
         val body = yW * yH + uvW * (h / 2) * 2
-        assertEquals("低画质布局必须正好等于 259200", 259200, body)
+        assertEquals(259200, body, "低画质布局必须正好等于 259200")
         assertEquals(259200, Nv12Decoder.FrameSpec.expectedSize(w, h, true))
 
         // 高画质也要自洽
         val fullBody = w * h + (w / 2) * (h / 2) * 2
-        assertEquals("高画质布局必须正好等于 518400", 518400, fullBody)
+        assertEquals(518400, fullBody, "高画质布局必须正好等于 518400")
         assertEquals(518400, Nv12Decoder.FrameSpec.expectedSize(w, h, false))
     }
 
@@ -336,10 +336,10 @@ class Nv12DecoderTest {
         val b = p and 0xFF
 
         // Y=180 + 低 U 高 V 按 BT.601 应得到偏品红（R、B 高，G 低）
-        assertEquals("R 通道", 252, r)
-        assertEquals("G 通道", 125, g)
-        assertEquals("B 通道", 255, b)
-        assertTrue("必须是彩色而不是灰度（R 与 G 不能相等）", r != g)
-        assertTrue("G 应明显低于 R 与 B", g < r - 50 && g < b - 50)
+        assertEquals(252, r, "R 通道")
+        assertEquals(125, g, "G 通道")
+        assertEquals(255, b, "B 通道")
+        assertTrue(r != g, "必须是彩色而不是灰度（R 与 G 不能相等）")
+        assertTrue(g < r - 50 && g < b - 50, "G 应明显低于 R 与 B")
     }
 }

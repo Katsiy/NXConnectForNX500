@@ -9,16 +9,23 @@ package com.nxwa.nxconnect.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.nxwa.nxconnect.BuildConfig
@@ -36,6 +43,7 @@ import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxCapdtmReader
 import com.nxwa.nxconnect.net.NxDaemonUpdater
 import com.nxwa.nxconnect.net.NxShell
+import com.nxwa.nxconnect.remote.KeyMap
 import com.nxwa.nxconnect.transfer.AutoTransferService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,9 +51,18 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
+    private companion object {
+        const val STATE_TAB = "nx_active_tab"
+    }
+
     private lateinit var b: ActivityMainBinding
     private var capdtmReader: NxCapdtmReader? = null
     private var capdtmRowsShown = false
+    private var updatingThemeToggle = false
+    private var updatingTetherMode = false
+    private var activeTabId: Int = R.id.nav_connect
+    private var foldersLoadedForIp: String? = null
+    private var selectedTetherMode: AutoTransferMode = AutoTransferMode.JPG_ONLY
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -64,19 +81,24 @@ class MainActivity : AppCompatActivity() {
         )
 
         EdgeToEdge.setup(this)
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
             val top = insets.getInsets(
-                androidx.core.view.WindowInsetsCompat.Type.statusBars() or
-                    androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                WindowInsetsCompat.Type.statusBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
             ).top
             val bottom = insets.getInsets(
-                androidx.core.view.WindowInsetsCompat.Type.navigationBars(),
+                WindowInsetsCompat.Type.navigationBars(),
             ).bottom
-            v.setPadding(v.paddingLeft, top, v.paddingRight, bottom)
-            androidx.core.view.WindowInsetsCompat.CONSUMED
+            b.tabContainer.setPadding(0, top, 0, 0)
+            b.bottomNav.setPadding(0, 0, 0, bottom)
+            WindowInsetsCompat.CONSUMED
         }
-        androidx.core.view.ViewCompat.requestApplyInsets(b.root)
-        EdgeToEdge.padBottom(findViewById(R.id.scroll), extraDp = 8)
+        ViewCompat.requestApplyInsets(b.root)
+
+        // Style BottomNavigationView active pill indicator cleanly
+        b.bottomNav.itemActiveIndicatorColor = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.nx_primary_container),
+        )
 
         val prefs = getSharedPreferences("nx", MODE_PRIVATE)
         prefs.getString("last_ip", null)?.let { b.ipInput.setText(it) }
@@ -85,7 +107,20 @@ class MainActivity : AppCompatActivity() {
         b.portInput.setText(savedDaemonPort.toString())
         b.cgiPortInput.setText(savedCgiPort.toString())
         setAdvancedPortsVisible(savedDaemonPort != NxCamera.PORT || savedCgiPort != NxCamera.CGI_PORT)
+        selectedTetherMode = AutoTransferMode.fromPref(prefs.getString("auto_transfer_mode", null))
 
+        // Restore active tab across Day/Night recreate
+        activeTabId = savedInstanceState?.getInt(STATE_TAB, R.id.nav_connect) ?: R.id.nav_connect
+        b.bottomNav.selectedItemId = activeTabId
+        showTab(activeTabId)
+
+        b.bottomNav.setOnItemSelectedListener { item ->
+            activeTabId = item.itemId
+            showTab(item.itemId)
+            true
+        }
+
+        // ---- Connect tab wiring ----
         b.ipInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 connect(b.ipInput.text?.toString().orEmpty())
@@ -100,49 +135,157 @@ class MainActivity : AppCompatActivity() {
         b.helpHeader.setOnClickListener {
             setHelpExpanded(b.helpText.visibility != View.VISIBLE)
         }
-
-        NxApp.cameraIp?.let {
-            b.ipInput.setText(it)
-            refreshConnectedUi()
-        }
-
         b.btnDetect.setOnClickListener { detect() }
         b.btnConnect.setOnClickListener { connect(b.ipInput.text?.toString().orEmpty()) }
         b.btnDisconnect.setOnClickListener {
             AutoTransferService.stop(this)
             NxApp.disconnect()
+            foldersLoadedForIp = null
             refreshConnectedUi()
             toast(getString(R.string.status_disconnected))
         }
-        b.btnGallery.setOnClickListener {
+        b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
+        b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
+        b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
+        b.btnReframeGuide.setOnClickListener { showReframeCompanionDialog() }
+
+        // ---- Gallery tab wiring ----
+        b.btnGalleryGoConnect.setOnClickListener { selectTab(R.id.nav_connect) }
+        b.btnOpenFullGallery.setOnClickListener {
             startActivity(Intent(this, GalleryActivity::class.java))
         }
-        b.btnRemote.setOnClickListener {
+        b.btnGalleryRefresh.setOnClickListener { loadInlineFolders(force = true) }
+
+        // ---- Live View tab wiring ----
+        b.btnLiveGoConnect.setOnClickListener { selectTab(R.id.nav_connect) }
+        b.btnOpenRemote.setOnClickListener {
             startActivity(Intent(this, RemoteActivity::class.java))
         }
+        b.btnQuickAf.setOnClickListener {
+            val cam = NxApp.camera ?: return@setOnClickListener
+            lifecycleScope.launch {
+                runCatching { cam.sendKey(KeyMap.S1) }
+                    .onFailure { toast(it.message ?: "AF failed") }
+            }
+        }
+        b.btnQuickShutter.setOnClickListener {
+            val cam = NxApp.camera ?: return@setOnClickListener
+            lifecycleScope.launch {
+                runCatching { cam.shutter(silent = false) }
+                    .onFailure { toast(it.message ?: "Shutter failed") }
+            }
+        }
+        b.btnQuickSilent.setOnClickListener {
+            val cam = NxApp.camera ?: return@setOnClickListener
+            lifecycleScope.launch {
+                runCatching { cam.shutter(silent = true) }
+                    .onFailure { toast(it.message ?: "Shutter failed") }
+            }
+        }
+
+        // ---- Tether tab wiring ----
+        b.btnTetherGoConnect.setOnClickListener { selectTab(R.id.nav_connect) }
+        syncTetherModeToggle(selectedTetherMode)
+        b.tetherModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || updatingTetherMode) return@addOnButtonCheckedListener
+            val mode = when (checkedId) {
+                R.id.btnTetherBoth -> AutoTransferMode.JPG_AND_RAW
+                R.id.btnTetherPreview -> AutoTransferMode.PREVIEW_ONLY
+                else -> AutoTransferMode.JPG_ONLY
+            }
+            selectedTetherMode = mode
+            prefs.edit().putString("auto_transfer_mode", mode.prefValue).apply()
+            if (AutoTransferService.state.value.running) {
+                AutoTransferService.start(this, mode)
+                toast(getString(R.string.auto_transfer_started_fmt, autoTransferModeLabel(mode)))
+            }
+        }
+        b.btnTetherToggle.setOnClickListener {
+            val running = AutoTransferService.state.value.running
+            if (running) {
+                AutoTransferService.stop(this)
+                toast(getString(R.string.auto_transfer_stopped))
+            } else {
+                AutoTransferService.start(this, selectedTetherMode)
+                toast(getString(R.string.auto_transfer_started_fmt, autoTransferModeLabel(selectedTetherMode)))
+            }
+        }
+
+        // ---- Tools tab wiring ----
         b.btnLut.setOnClickListener {
+            if (!NxApp.isConnected) {
+                toast(getString(R.string.tab_tools_lut_offline))
+                return@setOnClickListener
+            }
             startActivity(Intent(this, LutActivity::class.java))
         }
         b.btnShutterSound.setOnClickListener {
+            if (!NxApp.isConnected) {
+                toast(getString(R.string.tab_connect_required))
+                return@setOnClickListener
+            }
             startActivity(Intent(this, ShutterSoundActivity::class.java))
         }
         b.btnStack.setOnClickListener {
             startActivity(Intent(this, StackActivity::class.java))
         }
-        b.btnAutoTransfer.setOnClickListener { showAutoTransferDialog() }
-        b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
-        b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
-        b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
-        b.btnTheme.setOnClickListener { showThemeDialog() }
-        b.btnReframeGuide.setOnClickListener { showReframeCompanionDialog() }
-        refreshThemeButtonLabel()
+
+        // Appearance segmented control (dismiss-safe / post to avoid recreate flicker)
+        syncThemeToggle()
+        b.themeToggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || updatingThemeToggle) return@addOnButtonCheckedListener
+            val chosen = when (checkedId) {
+                R.id.btnThemeLight -> ThemePrefs.Mode.LIGHT
+                R.id.btnThemeDark -> ThemePrefs.Mode.DARK
+                else -> ThemePrefs.Mode.SYSTEM
+            }
+            if (ThemePrefs.get(this) != chosen) {
+                b.root.post { ThemePrefs.set(this, chosen) }
+            }
+        }
+
+        NxApp.cameraIp?.let {
+            b.ipInput.setText(it)
+            refreshConnectedUi()
+        } ?: refreshConnectedUi()
 
         lifecycleScope.launch {
-            AutoTransferService.state.collect { renderAutoTransferTile(it) }
+            AutoTransferService.state.collect { renderTetherTab(it) }
         }
 
         askNotificationPermission()
         showCrashReportIfAny()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(STATE_TAB, activeTabId)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncThemeToggle()
+        refreshConnectedUi()
+    }
+
+    private fun selectTab(tabId: Int) {
+        activeTabId = tabId
+        if (b.bottomNav.selectedItemId != tabId) {
+            b.bottomNav.selectedItemId = tabId
+        }
+        showTab(tabId)
+    }
+
+    private fun showTab(tabId: Int) {
+        b.pageConnect.visibility = if (tabId == R.id.nav_connect) View.VISIBLE else View.GONE
+        b.pageGallery.visibility = if (tabId == R.id.nav_gallery) View.VISIBLE else View.GONE
+        b.pageLive.visibility = if (tabId == R.id.nav_live) View.VISIBLE else View.GONE
+        b.pageTether.visibility = if (tabId == R.id.nav_tether) View.VISIBLE else View.GONE
+        b.pageTools.visibility = if (tabId == R.id.nav_tools) View.VISIBLE else View.GONE
+
+        if (tabId == R.id.nav_gallery && NxApp.isConnected) {
+            loadInlineFolders(force = false)
+        }
     }
 
     private fun showCrashReportIfAny() {
@@ -157,11 +300,6 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.crash_dialog_ok) { _, _ -> com.nxwa.nxconnect.CrashLog.clear(this) }
             .setNeutralButton(R.string.crash_dialog_keep) { _, _ -> }
             .show()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshConnectedUi()
     }
 
     private fun askNotificationPermission() {
@@ -183,42 +321,45 @@ class MainActivity : AppCompatActivity() {
 
     private fun status(text: String, colorRes: Int = R.color.nx_text_dim) {
         b.statusLine.text = text
-        b.statusLine.setTextColor(ContextCompat.getColor(this, colorRes))
+        b.statusLine.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (colorRes == R.color.nx_text_dim) R.color.nx_on_surface else colorRes,
+            ),
+        )
         val dotColor = when (colorRes) {
             R.color.nx_ok -> R.color.nx_ok
             R.color.nx_warn -> R.color.nx_warn
             R.color.nx_err -> R.color.nx_error
             else -> R.color.nx_outline
         }
-        TintUtil.tintBackground(b.statusDot.background, dotColor)?.let { b.statusDot.background = it }
+        TintUtil.tintBackground(b.statusDot.background, dotColor, context = this)?.let { b.statusDot.background = it }
     }
 
-    private fun refreshThemeButtonLabel() {
-        val labelRes = when (ThemePrefs.get(this)) {
-            ThemePrefs.Mode.SYSTEM -> R.string.theme_btn_system
-            ThemePrefs.Mode.LIGHT -> R.string.theme_btn_light
-            ThemePrefs.Mode.DARK -> R.string.theme_btn_dark
+    private fun syncThemeToggle() {
+        updatingThemeToggle = true
+        val targetId = when (ThemePrefs.get(this)) {
+            ThemePrefs.Mode.LIGHT -> R.id.btnThemeLight
+            ThemePrefs.Mode.DARK -> R.id.btnThemeDark
+            ThemePrefs.Mode.SYSTEM -> R.id.btnThemeSystem
         }
-        b.btnTheme.setText(labelRes)
+        if (b.themeToggleGroup.checkedButtonId != targetId) {
+            b.themeToggleGroup.check(targetId)
+        }
+        updatingThemeToggle = false
     }
 
-    private fun showThemeDialog() {
-        val modes = ThemePrefs.Mode.entries
-        val labels = arrayOf(
-            getString(R.string.theme_system),
-            getString(R.string.theme_light),
-            getString(R.string.theme_dark),
-        )
-        val currentIdx = modes.indexOf(ThemePrefs.get(this)).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.theme_dialog_title)
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                ThemePrefs.set(this, modes[which])
-                refreshThemeButtonLabel()
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+    private fun syncTetherModeToggle(mode: AutoTransferMode) {
+        updatingTetherMode = true
+        val targetId = when (mode) {
+            AutoTransferMode.JPG_AND_RAW -> R.id.btnTetherBoth
+            AutoTransferMode.PREVIEW_ONLY -> R.id.btnTetherPreview
+            AutoTransferMode.JPG_ONLY -> R.id.btnTetherJpg
+        }
+        if (b.tetherModeGroup.checkedButtonId != targetId) {
+            b.tetherModeGroup.check(targetId)
+        }
+        updatingTetherMode = false
     }
 
     private fun showReframeCompanionDialog() {
@@ -239,17 +380,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshConnectedUi() {
         val connected = NxApp.isConnected
-        b.actionRow.visibility = if (connected) View.VISIBLE else View.GONE
         b.infoCard.visibility = if (connected) View.VISIBLE else View.GONE
         b.btnDisconnect.visibility = if (connected) View.VISIBLE else View.GONE
         setHelpExpanded(!connected)
+
+        // Gallery tab state
+        b.galleryEmptyCard.visibility = if (connected) View.GONE else View.VISIBLE
+        b.galleryConnectedContent.visibility = if (connected) View.VISIBLE else View.GONE
+        b.btnGalleryRefresh.visibility = if (connected) View.VISIBLE else View.GONE
+
         if (connected) {
-            val profile = NxApp.camera?.firmwareProfile ?: FirmwareProfile.UNKNOWN
-            b.btnRemote.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
-            b.btnShutterSound.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
-            b.btnSyncTime.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
+            val cam = NxApp.camera
+            val profile = cam?.firmwareProfile ?: FirmwareProfile.UNKNOWN
+            val remoteOk = profile.supportsRemote
+
+            b.btnSyncTime.visibility = if (remoteOk) View.VISIBLE else View.GONE
             b.reframeBanner.visibility = if (profile.isReframeOnly) View.VISIBLE else View.GONE
             b.lutConflictBanner.visibility = if (profile.hasLutConflictWarning) View.VISIBLE else View.GONE
+
+            // Live View tab state
+            b.liveEmptyCard.visibility = if (remoteOk) View.GONE else View.VISIBLE
+            b.liveConnectedContent.visibility = if (remoteOk) View.VISIBLE else View.GONE
+            if (!remoteOk) {
+                b.liveEmptyText.setText(R.string.tab_live_reframe_note)
+                b.btnLiveGoConnect.visibility = View.GONE
+            } else {
+                val p = cam?.profile
+                b.liveCameraLabel.text = p?.displayName ?: getString(R.string.remote_control)
+                val feats = cam?.daemonCaps?.shortFeatureList()?.joinToString(" · ").orEmpty()
+                val res = if (p != null) "${p.osdFrameW}×${p.osdFrameH}" else "720×480"
+                b.liveCapsLabel.text = if (feats.isNotEmpty()) "$res · $feats" else res
+            }
+
+            // Tools tab state
+            b.btnShutterSound.visibility = if (remoteOk) View.VISIBLE else View.GONE
+            b.lutTileSub.setText(R.string.tile_lut_sub)
 
             val statusText = if (profile.isReframeOnly) {
                 getString(R.string.status_connected_reframe_fmt, NxApp.cameraIp ?: "")
@@ -257,20 +422,101 @@ class MainActivity : AppCompatActivity() {
                 getString(R.string.status_connected_ip, NxApp.cameraIp ?: "")
             }
             status(statusText, R.color.nx_ok)
-            loadOverview(autoSyncTime = profile.supportsRemote)
+            loadOverview(autoSyncTime = remoteOk)
             probeMetolLutSupport()
             probeDaemonUpgradeStatus()
-            renderAutoTransferTile(AutoTransferService.state.value)
+            renderTetherTab(AutoTransferService.state.value)
+            if (activeTabId == R.id.nav_gallery) {
+                loadInlineFolders(force = false)
+            }
         } else {
             status(getString(R.string.status_not_connected))
             b.infoTable.removeAllViews()
-            b.infoNotes.visibility = View.GONE
-            b.infoDivider.visibility = View.GONE
             b.daemonActionRow.visibility = View.GONE
-            b.btnAutoTransfer.visibility = View.GONE
-            b.btnShutterSound.visibility = View.GONE
             b.reframeBanner.visibility = View.GONE
             b.lutConflictBanner.visibility = View.GONE
+
+            // Live View tab disconnected
+            b.liveEmptyCard.visibility = View.VISIBLE
+            b.liveConnectedContent.visibility = View.GONE
+            b.liveEmptyText.setText(R.string.tab_connect_required)
+            b.btnLiveGoConnect.visibility = View.VISIBLE
+
+            // Tools tab disconnected
+            b.btnLut.visibility = View.VISIBLE
+            b.lutTileSub.setText(R.string.tab_tools_lut_offline)
+            b.btnShutterSound.visibility = View.GONE
+
+            // Tether tab disconnected
+            renderTetherTab(AutoTransferService.state.value)
+        }
+    }
+
+    private fun loadInlineFolders(force: Boolean) {
+        val cam = NxApp.camera ?: return
+        val ip = NxApp.cameraIp ?: return
+        if (!force && foldersLoadedForIp == ip && b.galleryFoldersList.childCount > 0) return
+
+        b.galleryFoldersProgress.visibility = View.VISIBLE
+        b.galleryFoldersStatus.visibility = View.GONE
+        lifecycleScope.launch {
+            try {
+                val folders = withContext(Dispatchers.IO) { cam.listFolders() }
+                if (NxApp.camera !== cam) return@launch
+                foldersLoadedForIp = ip
+                b.galleryFoldersList.removeAllViews()
+                if (folders.isEmpty()) {
+                    b.galleryFoldersStatus.text = getString(R.string.no_dcim_folders)
+                    b.galleryFoldersStatus.visibility = View.VISIBLE
+                    return@launch
+                }
+                for (name in folders.reversed()) {
+                    val row = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(16), dp(14), dp(14), dp(14))
+                        isClickable = true
+                        isFocusable = true
+                        val outValue = android.util.TypedValue()
+                        theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                        setBackgroundResource(outValue.resourceId)
+                        setOnClickListener {
+                            startActivity(
+                                Intent(this@MainActivity, GalleryActivity::class.java)
+                                    .putExtra(GalleryActivity.EXTRA_FOLDER, name),
+                            )
+                        }
+                    }
+                    val icon = ImageView(this@MainActivity).apply {
+                        setImageResource(R.drawable.ic_photo_library)
+                        setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.nx_primary))
+                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
+                    }
+                    val title = TextView(this@MainActivity).apply {
+                        text = name
+                        textSize = 15f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface))
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginStart = dp(12)
+                        }
+                    }
+                    val chev = ImageView(this@MainActivity).apply {
+                        setImageResource(R.drawable.ic_chevron_right)
+                        setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.nx_text_note))
+                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+                    }
+                    row.addView(icon)
+                    row.addView(title)
+                    row.addView(chev)
+                    b.galleryFoldersList.addView(row)
+                }
+            } catch (e: Exception) {
+                b.galleryFoldersStatus.text = getString(R.string.load_folders_failed_fmt, e.message ?: "")
+                b.galleryFoldersStatus.visibility = View.VISIBLE
+            } finally {
+                b.galleryFoldersProgress.visibility = View.GONE
+            }
         }
     }
 
@@ -286,71 +532,65 @@ class MainActivity : AppCompatActivity() {
         else -> "%d B/s".format(bytesPerSec.coerceAtLeast(0L))
     }
 
-    private fun renderAutoTransferTile(st: AutoTransferService.State) {
-        val supported = NxApp.camera?.daemonCaps?.fsEvents == true
-        b.btnAutoTransfer.visibility = if (NxApp.isConnected && supported) View.VISIBLE else View.GONE
-        b.autoTransferBadge.visibility = if (st.running) View.VISIBLE else View.GONE
+    private fun renderTetherTab(st: AutoTransferService.State) {
+        val connected = NxApp.isConnected
+        val supported = connected && NxApp.camera?.daemonCaps?.fsEvents == true
+
+        b.tetherEmptyCard.visibility = if (supported) View.GONE else View.VISIBLE
+        b.tetherConnectedContent.visibility = if (supported) View.VISIBLE else View.GONE
+        if (!supported) {
+            b.tetherEmptyText.setText(
+                if (connected) R.string.tab_tether_unsupported else R.string.tab_connect_required,
+            )
+            b.btnTetherGoConnect.visibility = if (connected) View.GONE else View.VISIBLE
+            return
+        }
+
+        val dotColor = when {
+            st.running && st.connected -> R.color.nx_ok
+            st.running -> R.color.nx_warn
+            else -> R.color.nx_outline
+        }
+        TintUtil.tintBackground(b.tetherStatusDot.background, dotColor, context = this)?.let {
+            b.tetherStatusDot.background = it
+        }
+        b.tetherBadge.visibility = if (st.running) View.VISIBLE else View.GONE
+        b.btnTetherToggle.setText(if (st.running) R.string.auto_transfer_stop else R.string.auto_transfer_start)
+        if (st.running) {
+            syncTetherModeToggle(st.mode)
+        }
+
+        b.tetherStatSaved.text = st.transferredCount.toString()
+        b.tetherStatQueued.text = st.queuedCount.toString()
+        b.tetherStatFailed.text = st.failedCount.toString()
+
         val activeFile = st.activeFileName
         if (st.running && activeFile != null) {
             val pct = st.progressPercent
-            b.autoTransferProgress.visibility = View.VISIBLE
-            b.autoTransferProgress.isIndeterminate = pct < 0
-            if (pct >= 0) b.autoTransferProgress.progress = pct
-            val base = if (pct >= 0) {
+            b.tetherProgress.visibility = View.VISIBLE
+            b.tetherProgress.isIndeterminate = pct < 0
+            if (pct >= 0) b.tetherProgress.progress = pct
+            b.tetherStatusText.text = if (pct >= 0) {
                 getString(R.string.auto_transfer_sub_receiving_fmt, activeFile, pct, formatSpeed(st.speedBytesPerSec))
             } else {
                 getString(R.string.auto_transfer_sub_receiving_indet_fmt, activeFile)
             }
-            val queueSuffix = if (st.queuedCount > 0) {
-                getString(R.string.auto_transfer_queue_suffix_fmt, st.queuedCount)
-            } else {
-                ""
-            }
-            b.autoTransferSub.text = base + queueSuffix
-            return
-        }
-        b.autoTransferProgress.visibility = View.GONE
-        b.autoTransferSub.text = when {
-            !st.running -> getString(R.string.auto_transfer_sub_off)
-            !st.connected -> getString(R.string.auto_transfer_sub_connecting_fmt, autoTransferModeLabel(st.mode))
-            st.transferredCount > 0 && st.lastPhotoName != null -> getString(
-                R.string.auto_transfer_sub_synced_fmt,
-                autoTransferModeLabel(st.mode),
-                st.transferredCount,
-                st.lastPhotoName,
-            )
-            else -> getString(R.string.auto_transfer_sub_listening_fmt, autoTransferModeLabel(st.mode))
-        }
-    }
-
-    private fun showAutoTransferDialog() {
-        val prefs = getSharedPreferences("nx", MODE_PRIVATE)
-        val st = AutoTransferService.state.value
-        val modes = AutoTransferMode.entries
-        val labels = modes.map { autoTransferModeLabel(it) }.toTypedArray()
-        val initial = if (st.running) st.mode else AutoTransferMode.fromPref(prefs.getString("auto_transfer_mode", null))
-        var chosenIdx = modes.indexOf(initial).coerceAtLeast(0)
-
-        val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.auto_transfer_dialog_title)
-            .setSingleChoiceItems(labels, chosenIdx) { _, which -> chosenIdx = which }
-            .setPositiveButton(
-                if (st.running) R.string.auto_transfer_apply else R.string.auto_transfer_start,
-            ) { _, _ ->
-                val mode = modes[chosenIdx]
-                prefs.edit().putString("auto_transfer_mode", mode.prefValue).apply()
-                AutoTransferService.start(this, mode)
-                toast(getString(R.string.auto_transfer_started_fmt, autoTransferModeLabel(mode)))
-            }
-            .setNegativeButton(R.string.cancel, null)
-
-        if (st.running) {
-            builder.setNeutralButton(R.string.auto_transfer_stop) { _, _ ->
-                AutoTransferService.stop(this)
-                toast(getString(R.string.auto_transfer_stopped))
+        } else {
+            b.tetherProgress.visibility = View.GONE
+            b.tetherStatusText.text = when {
+                !st.running -> getString(R.string.auto_transfer_sub_off)
+                !st.connected -> getString(R.string.auto_transfer_sub_connecting_fmt, autoTransferModeLabel(st.mode))
+                else -> getString(R.string.auto_transfer_sub_listening_fmt, autoTransferModeLabel(st.mode))
             }
         }
-        builder.show()
+
+        val last = st.lastPhotoName
+        if (last != null) {
+            b.tetherLastPhoto.text = getString(R.string.tab_tether_last_fmt, last)
+            b.tetherLastPhoto.visibility = View.VISIBLE
+        } else {
+            b.tetherLastPhoto.visibility = View.GONE
+        }
     }
 
     private fun probeMetolLutSupport() {
@@ -555,10 +795,6 @@ class MainActivity : AppCompatActivity() {
         b.infoTable.removeAllViews()
         for ((label, value) in rows) addInfoRow(label, value)
 
-        // Keep overview crisp: omit verbose hardware disclaimer footnotes
-        b.infoDivider.visibility = View.GONE
-        b.infoNotes.visibility = View.GONE
-
         if (o.timeNeedsSync && driftText != null) {
             b.btnSyncTime.text = getString(R.string.sync_time_with_drift_fmt, driftText)
         } else {
@@ -587,6 +823,7 @@ class MainActivity : AppCompatActivity() {
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface))
                 setTypeface(null, Typeface.BOLD)
+                fontFeatureSettings = "tnum"
                 setPadding(0, dp(6), 0, dp(6))
             },
         )
@@ -708,7 +945,6 @@ class MainActivity : AppCompatActivity() {
                             else -> getString(R.string.status_connected_ip, ip)
                         }
                         status(connectedText, R.color.nx_ok)
-                        // Negotiate v2 capabilities before refreshing overview so badge & fast paths activate immediately
                         withContext(Dispatchers.IO) { activeCam.probeDaemonCaps(force = true) }
                         refreshConnectedUi()
 

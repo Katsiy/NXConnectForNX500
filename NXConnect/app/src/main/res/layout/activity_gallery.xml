@@ -7,25 +7,31 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- 顶部栏：补状态栏内边距，避免被状态栏/刘海遮挡 -->
+    <!-- Top toolbar (inset padded in code) -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/gallery_title" />
+        app:navigationIconTint="@color/nx_on_surface"
+        app:title="@string/gallery_title"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
-    <!-- 面包屑 + 全选 -->
+    <!-- Breadcrumb + Select All -->
     <LinearLayout
         android:id="@+id/crumbRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_card_subtle"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
+        android:paddingStart="14dp"
         android:paddingTop="4dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="8dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="4dp"
         android:visibility="gone">
 
         <TextView
@@ -33,6 +39,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="middle"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
             android:textColor="@color/nx_on_surface_variant"
             android:textSize="13sp" />
 
@@ -40,10 +49,17 @@
             android:id="@+id/selectAllText"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
             android:text="@string/select_all"
-            android:textSize="13sp" />
+            android:textColor="@color/nx_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <FrameLayout
@@ -61,9 +77,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="12dp" />
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="16dp" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <ProgressBar
@@ -73,7 +90,7 @@
             android:layout_gravity="center"
             android:visibility="gone" />
 
-        <!-- 空状态：插图 + 文案。插图是透明背景 PNG，可直接用于深色主题 -->
+        <!-- Empty state -->
         <LinearLayout
             android:id="@+id/empty"
             android:layout_width="match_parent"
@@ -90,17 +107,17 @@
                 android:layout_height="wrap_content"
                 android:adjustViewBounds="true"
                 android:contentDescription="@null"
-                android:maxWidth="260dp"
+                android:maxWidth="240dp"
                 android:src="@drawable/img_empty_gallery" />
 
             <TextView
                 android:id="@+id/emptyLabel"
+                style="@style/NxCardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="@string/no_photos"
-                android:textColor="@color/nx_on_surface_variant"
-                android:textSize="15sp" />
+                android:textColor="@color/nx_on_surface_variant" />
 
             <TextView
                 style="@style/NxNote"
@@ -112,18 +129,20 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 底部操作条：抬高成浮起的卡片，并避开导航栏 -->
+    <!-- Floating selection action bar -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/bottomBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="12dp"
         android:visibility="gone"
-        app:cardBackgroundColor="@color/nx_surface_container_high"
+        app:cardBackgroundColor="@color/nx_surface_container"
         app:cardCornerRadius="18dp"
-        app:cardElevation="0dp">
+        app:cardElevation="0dp"
+        app:strokeColor="@color/nx_outline_variant"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -131,34 +150,46 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="16dp"
-            android:paddingTop="8dp"
+            android:paddingTop="10dp"
             android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="10dp">
 
             <TextView
                 android:id="@+id/selectedCount"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:fontFeatureSettings="tnum"
                 android:textColor="@color/nx_on_surface"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnClear"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="38dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
                 android:text="@string/clear_selection"
+                android:textColor="@color/nx_on_surface_variant"
                 android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDownload"
+                style="@style/NxButton"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:minHeight="38dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/download_selected"
                 android:textSize="13sp"
                 app:icon="@drawable/ic_download"
-                app:iconSize="18dp" />
+                app:iconSize="17dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

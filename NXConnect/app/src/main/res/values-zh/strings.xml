@@ -506,4 +506,38 @@
     <string name="sound_eshutter_enabled_toast">已开启有声电子快门</string>
     <string name="sound_eshutter_disabled_toast">已关闭有声电子快门</string>
     <string name="sound_op_failed_fmt">操作失败：%1$s</string>
+
+    <!-- 底部导航与独立板块 -->
+    <string name="nav_connect">连接</string>
+    <string name="nav_gallery">相册</string>
+    <string name="nav_live">取景</string>
+    <string name="nav_tether">边拍边传</string>
+    <string name="nav_tools">工具</string>
+    <string name="tab_go_connect">前往连接</string>
+    <string name="tab_connect_required">请先连接相机后再使用此板块。</string>
+    <string name="tab_gallery_open_full">打开完整相册</string>
+    <string name="tab_gallery_folders">相机目录</string>
+    <string name="tab_gallery_refresh">刷新</string>
+    <string name="tab_gallery_subtitle">浏览相机 DCIM 目录，支持多选批量下载原图或预览。</string>
+    <string name="tab_live_open_full">打开全屏取景与遥控</string>
+    <string name="tab_live_subtitle">低延迟 MJPEG 取景、OSD 叠层镜像、B 门计时与完整机身按键。</string>
+    <string name="tab_live_quick_actions">快捷操作</string>
+    <string name="tab_live_af">对焦 (S1)</string>
+    <string name="tab_live_shutter">快门</string>
+    <string name="tab_live_silent">静音快门</string>
+    <string name="tab_live_reframe_note">纯 Reframe 8181 模式不支持实时取景与遥控快门，安装 Reframe 极简伴侣包后即可解锁。</string>
+    <string name="tab_tether_subtitle">通过相机 v2 SSE 推送，每拍一张自动传到手机。</string>
+    <string name="tab_tether_mode_label">传输筛选</string>
+    <string name="tab_tether_mode_jpg_short">仅 JPG</string>
+    <string name="tab_tether_mode_both_short">JPG+RAW</string>
+    <string name="tab_tether_mode_preview_short">仅预览</string>
+    <string name="tab_tether_stat_saved">已保存</string>
+    <string name="tab_tether_stat_queued">队列</string>
+    <string name="tab_tether_stat_failed">失败</string>
+    <string name="tab_tether_last_fmt">最近：%1$s</string>
+    <string name="tab_tether_unsupported">边拍边传需要相机端 v2 守护进程（/api/v1/fs/events）。</string>
+    <string name="tab_tether_bg_note">开启后以前台服务持续接收，可在通知栏查看实时进度与网速。</string>
+    <string name="tab_tools_subtitle">色彩管理、自定义快门声与离线计算摄影工具。</string>
+    <string name="tab_tools_appearance">外观</string>
+    <string name="tab_tools_lut_offline">连接支持 Metol 的相机后可预览与管理机内 LUT。</string>
 </resources>

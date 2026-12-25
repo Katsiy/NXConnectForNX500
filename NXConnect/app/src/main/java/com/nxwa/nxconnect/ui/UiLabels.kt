@@ -60,10 +60,14 @@ object UiLabels {
         else -> key.label
     }
 
-    fun batteryText(ctx: Context, ov: CameraOverview): String = when {
-        ov.batteryPercent != null && ov.batteryPercent >= 0 -> "${ov.batteryPercent}%"
-        ov.batteryLevel != null -> ctx.getString(R.string.battery_bars_fmt, ov.batteryLevel)
-        else -> ctx.getString(R.string.unknown)
+    fun batteryText(ctx: Context, ov: CameraOverview): String {
+        val pct = ov.batteryPercent
+        val lvl = ov.batteryLevel
+        return when {
+            pct != null && pct >= 0 -> "$pct%"
+            lvl != null -> ctx.getString(R.string.battery_bars_fmt, lvl)
+            else -> ctx.getString(R.string.unknown)
+        }
     }
 
     fun chargingText(ctx: Context, charging: Boolean?): String = when (charging) {

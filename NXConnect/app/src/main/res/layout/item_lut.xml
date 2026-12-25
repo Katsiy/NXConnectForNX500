@@ -8,6 +8,7 @@
     app:cardBackgroundColor="@color/nx_surface_container"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
+    app:rippleColor="@color/nx_primary_container"
     app:strokeColor="@color/nx_outline_variant"
     app:strokeWidth="1dp">
 
@@ -15,12 +16,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="56dp"
+        android:minHeight="58dp"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingTop="6dp"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
         android:paddingEnd="6dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -36,23 +37,21 @@
 
                 <TextView
                     android:id="@+id/lutName"
+                    style="@style/NxCardTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/nx_on_surface"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:maxLines="1" />
 
                 <TextView
                     android:id="@+id/activeBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_pill"
-                    android:paddingStart="7dp"
+                    android:background="@drawable/bg_badge_ok"
+                    android:paddingStart="8dp"
                     android:paddingTop="2dp"
-                    android:paddingEnd="7dp"
+                    android:paddingEnd="8dp"
                     android:paddingBottom="2dp"
                     android:text="@string/lut_active_badge"
                     android:textColor="@color/nx_ok"
@@ -66,8 +65,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
                 android:textColor="@color/nx_text_note"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
         </LinearLayout>
 
@@ -78,7 +78,8 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/lut_favorite"
             android:padding="8dp"
-            android:src="@drawable/ic_star_outline" />
+            android:src="@drawable/ic_star_outline"
+            app:tint="@color/nx_on_surface_variant" />
 
         <ImageButton
             android:id="@+id/btnMore"
@@ -87,6 +88,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/lut_more_actions"
             android:padding="8dp"
-            android:src="@drawable/ic_more_vert" />
+            android:src="@drawable/ic_more_vert"
+            app:tint="@color/nx_on_surface_variant" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

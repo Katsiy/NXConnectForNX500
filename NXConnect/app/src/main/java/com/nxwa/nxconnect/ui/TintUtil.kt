@@ -11,6 +11,7 @@
  */
 package com.nxwa.nxconnect.ui
 
+import android.content.Context
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
@@ -20,15 +21,14 @@ object TintUtil {
 
     /**
      * 用颜色资源给视图背景上色。
+     * 务必传入当前 Activity 的 [context]，避免日夜切换 recreate 后仍读取到 Application 旧主题色。
      * 会 mutate 一份副本再设置回去，避免多个视图共享同一 Drawable 时互相影响。
      */
-    fun tintBackground(drawable: Drawable?, colorRes: Int): Drawable? {
+    fun tintBackground(drawable: Drawable?, colorRes: Int, context: Context = com.nxwa.nxconnect.NxApp.ctx()): Drawable? {
         val d = drawable ?: return null
         return try {
             val wrapped = DrawableCompat.wrap(d.mutate())
-            DrawableCompat.setTint(wrapped, androidx.core.content.ContextCompat.getColor(
-                com.nxwa.nxconnect.NxApp.ctx(), colorRes,
-            ))
+            DrawableCompat.setTint(wrapped, ContextCompat.getColor(context, colorRes))
             wrapped
         } catch (e: Exception) {
             d
