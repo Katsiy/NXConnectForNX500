@@ -46,6 +46,10 @@ import kotlinx.coroutines.withContext
  */
 class GalleryActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_FOLDER = "extra_folder"
+    }
+
     private lateinit var b: ActivityGalleryBinding
     private lateinit var folderAdapter: FolderAdapter
     private lateinit var mediaAdapter: MediaAdapter
@@ -135,7 +139,12 @@ class GalleryActivity : AppCompatActivity() {
             }
         })
 
-        loadFolders()
+        val initialFolder = intent.getStringExtra(EXTRA_FOLDER)?.takeIf { it.isNotBlank() }
+        if (initialFolder != null) {
+            openFolder(initialFolder)
+        } else {
+            loadFolders()
+        }
     }
 
     private fun onBack() {

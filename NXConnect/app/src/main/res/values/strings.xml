@@ -506,4 +506,38 @@
     <string name="sound_eshutter_enabled_toast">Audible electronic shutter enabled</string>
     <string name="sound_eshutter_disabled_toast">Audible electronic shutter disabled</string>
     <string name="sound_op_failed_fmt">Operation failed: %1$s</string>
+
+    <!-- Bottom navigation & dedicated tab pages -->
+    <string name="nav_connect">Connect</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_live">Live</string>
+    <string name="nav_tether">Tether</string>
+    <string name="nav_tools">Tools</string>
+    <string name="tab_go_connect">Go to Connect</string>
+    <string name="tab_connect_required">Connect your NX camera first to use this section.</string>
+    <string name="tab_gallery_open_full">Open Full Gallery</string>
+    <string name="tab_gallery_folders">Camera Folders</string>
+    <string name="tab_gallery_refresh">Refresh</string>
+    <string name="tab_gallery_subtitle">Browse DCIM folders and batch download originals or previews.</string>
+    <string name="tab_live_open_full">Open Fullscreen Live View &amp; Remote</string>
+    <string name="tab_live_subtitle">Low-latency MJPEG viewfinder, OSD mirror, Bulb timer, and full camera keypad.</string>
+    <string name="tab_live_quick_actions">Quick Actions</string>
+    <string name="tab_live_af">AF (S1)</string>
+    <string name="tab_live_shutter">Shutter</string>
+    <string name="tab_live_silent">Silent Shot</string>
+    <string name="tab_live_reframe_note">Pure Reframe 8181 mode does not expose live view or remote shutter. Install the Reframe Companion Pack to enable them.</string>
+    <string name="tab_tether_subtitle">Stream every newly captured photo directly to your phone over SSE.</string>
+    <string name="tab_tether_mode_label">Transfer Filter</string>
+    <string name="tab_tether_mode_jpg_short">JPG</string>
+    <string name="tab_tether_mode_both_short">JPG+RAW</string>
+    <string name="tab_tether_mode_preview_short">Preview</string>
+    <string name="tab_tether_stat_saved">Saved</string>
+    <string name="tab_tether_stat_queued">Queued</string>
+    <string name="tab_tether_stat_failed">Failed</string>
+    <string name="tab_tether_last_fmt">Latest: %1$s</string>
+    <string name="tab_tether_unsupported">Auto-Transfer requires camera daemon v2 with SSE (/api/v1/fs/events).</string>
+    <string name="tab_tether_bg_note">Runs as a foreground service with notification progress while you keep shooting.</string>
+    <string name="tab_tools_subtitle">Creative color grading, shutter sound, and offline computational tools.</string>
+    <string name="tab_tools_appearance">Appearance</string>
+    <string name="tab_tools_lut_offline">Connect a Metol camera to apply and manage LUTs.</string>
 </resources>
