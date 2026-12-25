@@ -1,0 +1,79 @@
+name: iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'iosApp/**'
+      - '.github/workflows/ios-unsigned-ipa.yml'
+  pull_request:
+    paths:
+      - 'iosApp/**'
+      - '.github/workflows/ios-unsigned-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned iOS IPA (AltStore / Sideloadly)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: iosApp
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build unsigned arm64 app (Release)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project NXConnect.xcodeproj \
+            -scheme NXConnect \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS=arm64 \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          rm -rf build/Payload NXConnect-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R build/Build/Products/Release-iphoneos/NXConnect.app build/Payload/
+          (cd build && zip -qry ../NXConnect-unsigned.ipa Payload)
+          ls -lh NXConnect-unsigned.ipa
+          shasum -a 256 NXConnect-unsigned.ipa > NXConnect-unsigned.ipa.sha256
+          cat NXConnect-unsigned.ipa.sha256
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NXConnect-iOS-unsigned-ipa
+          path: |
+            iosApp/NXConnect-unsigned.ipa
+            iosApp/NXConnect-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
