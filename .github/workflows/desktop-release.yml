@@ -4,9 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       include_macos:
-        description: "Build macOS DMG (queue may be slower)"
+        description: "Build macOS DMG"
         type: boolean
         default: true
+      macos_runner:
+        description: "macOS runner label (switch to intel if arm64 queue is full)"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26-intel
   push:
     tags:
       - 'v*'
@@ -22,12 +30,12 @@ jobs:
       run:
         working-directory: NXConnect
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
       - name: Test & package Windows portable app-image
@@ -36,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           Compress-Archive -Path "desktop/build/portable/NXConnect Desktop" -DestinationPath "NXConnect-Desktop-windows-x64-portable.zip" -Force
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: NXConnect-Desktop-windows-x64
           path: NXConnect/NXConnect-Desktop-windows-x64-portable.zip
@@ -49,12 +57,12 @@ jobs:
       run:
         working-directory: NXConnect
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
       - name: Install jpackage / deb dependencies
@@ -64,7 +72,7 @@ jobs:
       - name: Pack Linux portable tar.gz
         run: |
           tar -C desktop/build/portable -czf NXConnect-Desktop-linux-x64-portable.tar.gz "NXConnect Desktop"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: NXConnect-Desktop-linux-x64
           path: |
@@ -75,22 +83,22 @@ jobs:
   build-macos:
     name: macOS (DMG)
     if: ${{ github.event_name == 'push' || inputs.include_macos }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     defaults:
       run:
         working-directory: NXConnect
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
       - name: Test & package macOS DMG
         run: gradle :desktop:test :desktop:packageDmg --no-daemon --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: NXConnect-Desktop-macos
           path: NXConnect/desktop/build/compose/binaries/main/dmg/*.dmg
