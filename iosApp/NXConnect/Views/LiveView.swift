@@ -233,47 +233,90 @@ struct LiveView: View {
         let quality = lowQuality ? 55 : 68
 
         streamTask = Task {
+            // Wake camera input/liveview daemon immediately before opening stream
+            await client.keepAlive()
+
             if client.caps.mjpeg, let url = client.mjpegURL(quality: quality, fps: 25, scale: scale) {
                 let fpsTracker = FpsTracker()
+                let frameGate = LatestFrameGate()
                 while !Task.isCancelled {
                     do {
-                        streamActive = true
-                        errorMessage = nil
-                        try await MjpegStreamClient.stream(url: url) { data in
-                            if let ui = UIImage(data: data) {
-                                let updatedFps = await fpsTracker.recordFrame()
-                                await MainActor.run {
+                        await MainActor.run {
+                            self.errorMessage = nil
+                        }
+                        try await MjpegStreamClient.stream(
+                            url: url,
+                            onFrame: { data in
+                                // Drop stale frame if UI is still painting the previous one
+                                guard frameGate.tryEnter() else { return }
+                                let ui = UIImage(data: data)
+                                guard let ui = ui else {
+                                    frameGate.leave()
+                                    return
+                                }
+                                let updatedFps = fpsTracker.recordFrame()
+                                DispatchQueue.main.async {
+                                    self.streamActive = true
+                                    self.errorMessage = nil
                                     self.frameImage = ui
                                     if let fps = updatedFps {
                                         self.fpsText = fps
                                     }
+                                    frameGate.leave()
+                                }
+                            },
+                            onStatus: { code, _ in
+                                if code != 200 {
+                                    DispatchQueue.main.async {
+                                        self.streamActive = false
+                                        self.errorMessage = "MJPEG HTTP \(code)"
+                                    }
                                 }
                             }
-                        }
+                        )
+                        // Clean EOF — reconnect softly if still visible
+                        try? await Task.sleep(nanoseconds: 250_000_000)
                     } catch is CancellationError {
                         break
                     } catch {
-                        streamActive = false
-                        errorMessage = error.localizedDescription
-                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                        await MainActor.run {
+                            self.streamActive = false
+                            self.errorMessage = error.localizedDescription
+                        }
+                        // Fallback once to single-frame JPEG so user still gets a picture if stream drops
+                        if let data = try? await client.fetchSingleJpeg(quality: quality, scale: scale),
+                           let ui = UIImage(data: data) {
+                            await MainActor.run {
+                                self.frameImage = ui
+                                self.fpsText = "poll"
+                            }
+                        }
+                        try? await Task.sleep(nanoseconds: 600_000_000)
                     }
                 }
             } else {
-                // Fallback: single-frame JPEG polling when stream capability is absent
+                // Fallback: single-frame JPEG polling when MJPEG stream capability is absent
                 while !Task.isCancelled {
                     if let data = try? await client.fetchSingleJpeg(quality: quality, scale: scale),
                        let ui = UIImage(data: data) {
-                        streamActive = true
-                        frameImage = ui
-                        fpsText = "poll"
+                        await MainActor.run {
+                            self.streamActive = true
+                            self.errorMessage = nil
+                            self.frameImage = ui
+                            self.fpsText = "poll"
+                        }
                     } else {
-                        streamActive = false
-                        errorMessage = NSLocalizedString("live.mjpeg_v2_only", comment: "")
+                        await MainActor.run {
+                            self.streamActive = false
+                            self.errorMessage = NSLocalizedString("live.mjpeg_v2_only", comment: "")
+                        }
                     }
-                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    try? await Task.sleep(nanoseconds: 200_000_000)
                 }
             }
-            streamActive = false
+            await MainActor.run {
+                self.streamActive = false
+            }
         }
     }
 
@@ -309,11 +352,30 @@ private struct KeyButtonStyle: ViewModifier {
     }
 }
 
-private actor FpsTracker {
+private final class LatestFrameGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var busy = false
+
+    func tryEnter() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if busy { return false }
+        busy = true
+        return true
+    }
+
+    func leave() {
+        lock.lock(); defer { lock.unlock() }
+        busy = false
+    }
+}
+
+private final class FpsTracker: @unchecked Sendable {
+    private let lock = NSLock()
     private var frameCount = 0
     private var windowStart = Date()
 
     func recordFrame() -> String? {
+        lock.lock(); defer { lock.unlock() }
         frameCount += 1
         let now = Date()
         let dt = now.timeIntervalSince(windowStart)
