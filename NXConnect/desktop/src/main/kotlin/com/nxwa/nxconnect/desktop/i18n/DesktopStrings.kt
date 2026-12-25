@@ -182,7 +182,14 @@ data class DesktopStrings(
             profileLegacy = "Legacy v1 / Unknown",
             reframeOnlyHint = "Reframe 8181 lightweight mode active: gallery browse, download, and hot-folder polling work. Install Reframe Companion Pack for MJPEG live view, remote shutter, SSE tethering, and custom shutter sound.",
             lutConflictBanner = "Both Reframe and Metol detected: avoid enabling Reframe Picture Wizard LUT and Metol LUT at the same time.",
-            firewallHint = "Tip: Allow inbound UDP port 5681 in Windows Firewall if auto-detect misses camera broadcasts.",
+            firewallHint = run {
+                val os = System.getProperty("os.name", "").lowercase()
+                when {
+                    os.contains("win") -> "Tip: Allow inbound UDP port 5681 in Windows Firewall if auto-detect misses camera broadcasts."
+                    os.contains("mac") -> "Tip: Allow NXConnect in macOS Firewall & Local Network if auto-detect misses camera broadcasts."
+                    else -> "Tip: Allow inbound UDP port 5681 in your firewall (ufw/firewalld) if auto-detect misses camera broadcasts."
+                }
+            },
             batteryLabel = "Battery",
             firmwareLabel = "Firmware",
             macLabel = "MAC",
@@ -289,7 +296,14 @@ data class DesktopStrings(
             profileLegacy = "旧版 v1 / 未知",
             reframeOnlyHint = "当前为纯 Reframe 8181 轻量模式：支持相册浏览、下载与轮询自动传图。安装 Reframe 伴侣包可解锁 MJPEG 实时取景、遥控快门、SSE 实时传图与自定义快门声。",
             lutConflictBanner = "检测到 Reframe 与 Metol 同时存在：请勿同时开启 Reframe Picture Wizard LUT 与 Metol LUT。",
-            firewallHint = "提示：若自动探测不到相机广播，请在 Windows 防火墙中放行 UDP 5681 入站。",
+            firewallHint = run {
+                val os = System.getProperty("os.name", "").lowercase()
+                when {
+                    os.contains("win") -> "提示：若自动探测不到相机广播，请在 Windows 防火墙中放行 UDP 5681 入站。"
+                    os.contains("mac") -> "提示：若自动探测不到相机广播，请在 macOS 系统防火墙及本地网络权限中放行 NXConnect。"
+                    else -> "提示：若自动探测不到相机广播，请在 Linux 防火墙（ufw/firewalld）中放行 UDP 5681 入站。"
+                }
+            },
             batteryLabel = "电量",
             firmwareLabel = "固件",
             macLabel = "MAC",

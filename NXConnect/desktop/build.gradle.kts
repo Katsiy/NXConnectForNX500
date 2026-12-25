@@ -44,16 +44,26 @@ compose.desktop {
         )
 
         nativeDistributions {
-            // Portable app-image via `:desktop:packagePortable` needs zero WiX / zero internet.
-            // Pass `-PwithWix=true` on CI / machines with WiX or GitHub TLS to build MSI/EXE installers.
-            if (project.findProperty("withWix")?.toString()?.toBoolean() == true) {
-                targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            val osName = System.getProperty("os.name", "").lowercase()
+            when {
+                osName.contains("win") -> {
+                    // Portable app-image via `:desktop:packagePortable` needs zero WiX / zero internet.
+                    // Pass `-PwithWix=true` on CI / machines with WiX or GitHub TLS to build MSI/EXE installers.
+                    if (project.findProperty("withWix")?.toString()?.toBoolean() == true) {
+                        targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+                    }
+                }
+                osName.contains("mac") -> targetFormats(TargetFormat.Dmg)
+                else -> targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
             }
             packageName = "NXConnect Desktop"
             packageVersion = "1.2.0"
             vendor = "nxwa"
-            description = "Samsung NX500 photo transfer, tethered hot-folder & remote control for Windows"
-            modules("java.desktop", "java.prefs", "java.logging", "java.naming", "jdk.crypto.mscapi")
+            description = "Samsung NX500 photo transfer, tethered hot-folder & remote control"
+            modules("java.desktop", "java.prefs", "java.logging", "java.naming")
+            if (osName.contains("win")) {
+                modules("jdk.crypto.mscapi")
+            }
 
             windows {
                 iconFile.set(project.file("src/main/resources/app_icon.ico"))
@@ -62,6 +72,18 @@ compose.desktop {
                 shortcut = true
                 dirChooser = true
                 upgradeUuid = "8f2a7c4e-6d91-4b5e-9a3f-1c7e5d204b12"
+            }
+
+            macOS {
+                iconFile.set(project.file("src/main/resources/app_icon.icns"))
+                bundleID = "com.nxwa.nxconnect.desktop"
+            }
+
+            linux {
+                iconFile.set(project.file("src/main/resources/app_icon.png"))
+                packageName = "nxconnect-desktop"
+                debMaintainer = "nxwa"
+                menuGroup = "Graphics;Photography"
             }
         }
     }
@@ -95,8 +117,13 @@ tasks.register("packagePortable") {
             .takeIf { it.exists() }
             ?: File(System.getProperty("java.home"), "bin/jpackage")
 
-        val iconFile = project.file("src/main/resources/app_icon.ico")
-        val args = listOf(
+        val osName = System.getProperty("os.name", "").lowercase()
+        val iconFile = when {
+            osName.contains("win") -> project.file("src/main/resources/app_icon.ico")
+            osName.contains("mac") -> project.file("src/main/resources/app_icon.icns")
+            else -> project.file("src/main/resources/app_icon.png")
+        }
+        val args = mutableListOf(
             jpackageExe.absolutePath,
             "--type", "app-image",
             "--name", "NXConnect Desktop",
@@ -114,8 +141,10 @@ tasks.register("packagePortable") {
             "--java-options", "-XX:MaxHeapFreeRatio=25",
             "--java-options", "-XX:G1PeriodicGCInterval=15000",
             "--java-options", "-XX:+UseStringDeduplication",
-            "--java-options", "-Dsun.java2d.d3d=false",
         )
+        if (osName.contains("win")) {
+            args.addAll(listOf("--java-options", "-Dsun.java2d.d3d=false"))
+        }
         val result = ProcessBuilder(args).inheritIO().start().waitFor()
         if (result != 0) {
             throw GradleException("jpackage exited with code $result")

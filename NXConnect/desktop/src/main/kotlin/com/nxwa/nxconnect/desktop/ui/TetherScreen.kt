@@ -176,14 +176,33 @@ fun TetherScreen(state: DesktopAppState) {
                                     onClick = {
                                         runCatching {
                                             if (latest.exists()) {
-                                                ProcessBuilder("explorer.exe", "/select,\"${latest.absolutePath}\"").start()
+                                                val os = System.getProperty("os.name", "").lowercase()
+                                                when {
+                                                    os.contains("win") -> ProcessBuilder("explorer.exe", "/select,\"${latest.absolutePath}\"").start()
+                                                    os.contains("mac") -> ProcessBuilder("open", "-R", latest.absolutePath).start()
+                                                    else -> {
+                                                        val parent = latest.parentFile
+                                                        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN) && parent != null) {
+                                                            Desktop.getDesktop().open(parent)
+                                                        } else if (parent != null) {
+                                                            ProcessBuilder("xdg-open", parent.absolutePath).start()
+                                                        }
+                                                    }
+                                                }
                                             } else {
                                                 state.openDownloadFolder()
                                             }
                                         }
                                     },
                                 ) {
-                                    Text(if (isZh) "定位文件" else "Open in Explorer", style = MaterialTheme.typography.labelSmall)
+                                    val os = System.getProperty("os.name", "").lowercase()
+                                    val revealLabel = when {
+                                        isZh -> "定位文件"
+                                        os.contains("win") -> "Open in Explorer"
+                                        os.contains("mac") -> "Show in Finder"
+                                        else -> "Open Folder"
+                                    }
+                                    Text(revealLabel, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }

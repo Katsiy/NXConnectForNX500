@@ -504,7 +504,7 @@ def main() -> None:
     }
     (IOS_APPICON / "Contents.json").write_text(json.dumps(ios_contents, indent=2) + "\n", encoding="utf-8")
 
-    # 3) Windows Desktop (.ico + .png)
+    # 3) Windows / Linux / macOS Desktop (.ico + .png + .icns)
     WIN_RES.mkdir(parents=True, exist_ok=True)
     win_256 = full_squircle.resize((256, 256), Image.Resampling.LANCZOS)
     win_256.save(WIN_RES / "app_icon.png", format="PNG", optimize=True)
@@ -513,8 +513,13 @@ def main() -> None:
         format="ICO",
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
+    full_squircle.save(
+        WIN_RES / "app_icon.icns",
+        format="ICNS",
+        sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)],
+    )
 
-    print("Done! Generated Android, iOS, and Windows icons.")
+    print("Done! Generated Android, iOS, and Desktop (Windows/Linux/macOS) icons.")
 
 
 if __name__ == "__main__":

@@ -88,19 +88,40 @@ private val DarkColors: ColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF2C2C31),
 )
 
-fun isWindowsDarkMode(): Boolean {
+fun isWindowsDarkMode(): Boolean = isSystemDarkMode()
+
+fun isSystemDarkMode(): Boolean {
     val os = System.getProperty("os.name", "").lowercase()
-    if (!os.contains("win")) return false
     return runCatching {
-        val proc = ProcessBuilder(
-            "reg", "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            "/v", "AppsUseLightTheme",
-        ).redirectErrorStream(true).start()
-        val text = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readText() }
-        proc.waitFor()
-        // 0x0 = Dark mode, 0x1 = Light mode
-        text.contains("0x0")
+        when {
+            os.contains("win") -> {
+                val proc = ProcessBuilder(
+                    "reg", "query",
+                    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                    "/v", "AppsUseLightTheme",
+                ).redirectErrorStream(true).start()
+                val text = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readText() }
+                proc.waitFor()
+                // 0x0 = Dark mode, 0x1 = Light mode
+                text.contains("0x0")
+            }
+            os.contains("mac") -> {
+                val proc = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle")
+                    .redirectErrorStream(true).start()
+                val text = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readText() }
+                proc.waitFor()
+                text.contains("Dark", ignoreCase = true)
+            }
+            else -> {
+                // Linux GNOME / Freedesktop portal fallback
+                val proc = ProcessBuilder(
+                    "gsettings", "get", "org.gnome.desktop.interface", "color-scheme",
+                ).redirectErrorStream(true).start()
+                val text = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readText() }
+                proc.waitFor()
+                text.contains("prefer-dark", ignoreCase = true)
+            }
+        }
     }.getOrDefault(false)
 }
 
