@@ -233,8 +233,10 @@ struct LiveView: View {
         let quality = lowQuality ? 55 : 68
 
         streamTask = Task {
-            // Wake camera input/liveview daemon immediately before opening stream
-            await client.keepAlive()
+            // Wake camera input/liveview daemon without blocking stream start on timeout
+            Task.detached(priority: .utility) {
+                await client.keepAlive()
+            }
 
             if client.caps.mjpeg, let url = client.mjpegURL(quality: quality, fps: 25, scale: scale) {
                 let fpsTracker = FpsTracker()
@@ -242,15 +244,13 @@ struct LiveView: View {
                 while !Task.isCancelled {
                     do {
                         await MainActor.run {
-                            self.errorMessage = nil
+                            self.errorMessage = NSLocalizedString("live.connecting", comment: "")
                         }
                         try await MjpegStreamClient.stream(
                             url: url,
                             onFrame: { data in
-                                // Drop stale frame if UI is still painting the previous one
                                 guard frameGate.tryEnter() else { return }
-                                let ui = UIImage(data: data)
-                                guard let ui = ui else {
+                                guard let ui = UIImage(data: data) else {
                                     frameGate.leave()
                                     return
                                 }
@@ -265,16 +265,14 @@ struct LiveView: View {
                                     frameGate.leave()
                                 }
                             },
-                            onStatus: { code, _ in
-                                if code != 200 {
-                                    DispatchQueue.main.async {
-                                        self.streamActive = false
-                                        self.errorMessage = "MJPEG HTTP \(code)"
+                            onStatus: { statusText in
+                                DispatchQueue.main.async {
+                                    if self.frameImage == nil {
+                                        self.errorMessage = statusText
                                     }
                                 }
                             }
                         )
-                        // Clean EOF — reconnect softly if still visible
                         try? await Task.sleep(nanoseconds: 250_000_000)
                     } catch is CancellationError {
                         break
@@ -283,10 +281,10 @@ struct LiveView: View {
                             self.streamActive = false
                             self.errorMessage = error.localizedDescription
                         }
-                        // Fallback once to single-frame JPEG so user still gets a picture if stream drops
                         if let data = try? await client.fetchSingleJpeg(quality: quality, scale: scale),
                            let ui = UIImage(data: data) {
                             await MainActor.run {
+                                self.streamActive = true
                                 self.frameImage = ui
                                 self.fpsText = "poll"
                             }
@@ -295,7 +293,6 @@ struct LiveView: View {
                     }
                 }
             } else {
-                // Fallback: single-frame JPEG polling when MJPEG stream capability is absent
                 while !Task.isCancelled {
                     if let data = try? await client.fetchSingleJpeg(quality: quality, scale: scale),
                        let ui = UIImage(data: data) {
