@@ -15,8 +15,8 @@
 > 详见 [docs/model-compatibility.md](docs/model-compatibility.md)。
 
 [![build](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml/badge.svg)](https://github.com/Katsiy/NXConnectForNX500/actions/workflows/build.yml)
-![tests](https://img.shields.io/badge/tests-175%20passing-brightgreen)
-![license](https://img.shields.io/badge/license-AGPL--3.0-blue)
+![tests](https://img.shields.io/badge/tests-204%20passing-brightgreen)
+![license](https://img.shields.io/badge/license-MITNC--1.0-blue)
 
 ---
 
@@ -25,15 +25,19 @@
 
 | 功能 | 说明 |
 |---|---|
+| **四态机身自动识别 & Reframe 8181 直连** | 自动区分 **纯 Metol / Reframe + Metol / Reframe + 极简伴侣包 / 纯 Reframe（8181）**；纯 Reframe 无伴侣包也可直连 8181 浏览相册与下载原片 |
 | **相册浏览与 RAW 预览** | 按目录浏览相机 SD 卡；搭配 v2 守护进程可**零解码直出 `.SRW` RAW 网格缩略图与 1616×1080 全屏高清预览**（零黑屏渐进加载 + 邻页预取） |
-| **下载** | 原图与 RAW（SRW）原片下载，带进度 |
+| **下载与边拍边传** | 原图与 RAW（SRW）原片下载（精确字节级进度）；v2 下支持 **`inotify` SSE 自动传图** 与可拖拽全局悬浮进度球 |
+| **离线多帧高感降噪** | 首页「高感降噪」支持 2–16 张 28MP 连拍手机端分块流式对齐、去鬼影线性光堆栈降噪、锁定缩放 A/B 对比与 EXIF 保留导出 |
 | **实时取景** | 搭配 v2 守护进程走 **NEON MJPEG 连续流（~20 fps 低延迟，HQ 720×480 / LQ 360×240）**；旧版固件自动回退双线程 NV12 |
 | **Metol LUT 工作室** | 手机端实时预览相机内 3D LUT（按住对比原图、0–100% 强度滑块）、收藏/排序/回收站、导入本地 `.cube` 编译上传 |
+| **自定义快门声** | 内置 5 款合成 16-bit 44.1 kHz WAV 音效，支持导入本地 `.ogg/.wav`（≤512 KB）、手机试听、机身试响、有声电子快门开关与恢复原厂 |
 | **快门 / B 门长曝光** | 对焦 + 释放；B 门支持 App 内计时与关屏省电 |
 | **相机屏幕镜像（OSD）** | **把相机自己的屏幕投到手机上并操作相机菜单**；v2 下支持 **26× zlib 压缩** |
-| **一键升级相机端 v2 守护进程** | App 内置 175 KB v2 二进制，连接后可经 SSH **一键自动备份原版（`.bak.v1`）→ MD5 校验 → 原子部署 → 自检（失败自动回滚）**，随时支持一键还原原版 v1（源码与补丁见 [camera-daemon/](camera-daemon/)） |
+| **一键升级相机端 v2 守护进程** | App 内置 188 KB v2 二进制，连接后可经 SSH **一键自动备份原版（`.bak.v1`）→ MD5 校验 → 原子部署 → 自检（失败自动回滚）**，随时支持一键还原原版 v1（源码与补丁见 [camera-daemon/](camera-daemon/)） |
+| **日夜中性配色** | Material 3 DayNight 纯中性暖白 / 哑光炭黑主题，顶栏一键切换「跟随系统 / 日间 / 夜间」 |
 | **遥控按键** | 30 个按键（P/A/S/M、ISO、白平衡、测光、转盘……），映射自相机机身实体键 |
-| **自动同步时间** | 连接后静默同步相机时钟（v2 优先走 HTTP 毫秒同步，老版走 SSH 22 → Telnet 23 回退） |
+| **自动同步时间** | 连接后静默同步相机时钟（v2 优先走 HTTP 毫秒同步并回传 `rtc_synced`，老版走 SSH 22 → Telnet 23 回退） |
 | **直读拍摄参数** | 主界面显示真实 ISO、白平衡、测光、驱动、画质、对焦模式（需 SSH 22 / Telnet 23） |
 
 程序主界面
@@ -114,7 +118,7 @@ App 把这张画面叠加在实时取景之上，于是你能一边看构图、�
 git clone https://github.com/Katsiy/NXConnectForNX500.git
 cd NXConnectForNX500/NXConnect
 
-# 单元测试（175 个）
+# 单元测试（204 个）
 ./gradlew :app:testDebugUnitTest
 
 # 构建
@@ -190,11 +194,9 @@ NX500 的遥控协议资料散落在各处，且大多已过时或语焉不详�
 
 ## 许可证
 
-**AGPL-3.0**（或更新版本）。详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+**MIT + NO CLAUDE License（`MITNC-1.0` / `LicenseRef-MITNC-1.0`）**。详见 [LICENSE](LICENSE) 与 [CLAUDE.md](CLAUDE.md)。
 
-之所以用 AGPL：本项目的协议知识来自以 AGPL-3.0 发布的上游项目
-（`nx-remote-controller-mod`、`NX-WA`）。实现代码是本项目独立编写的，
-但遵循同一许可证发布。
+> 第三方与上游组件说明：本仓库关联或交互的外部相机端项目（如 `nx-remote-controller-mod`、`Metol`、`nx500-reframe`）及其各自衍生代码（如 [camera-daemon/](camera-daemon/) 中面向 `nx-remote-controller-mod` 的补丁）仍遵循其上游原有的许可证（AGPL-3.0）。详见 [NOTICE](NOTICE)。
 
 ---
 

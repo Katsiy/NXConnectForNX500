@@ -3,17 +3,17 @@
 NXConnectForNX500
 Copyright (C) 2026 Katsiy and contributors
 
-本程序是自由软件：你可以依据 **GNU Affero 通用公共许可证第 3 版**（或任何更新版本）
-的条款重新分发和/或修改它。本程序按"有用"的目的分发，但**不提供任何担保**，
-甚至不包含适销性或特定用途适用性的默示担保。详见 [LICENSE](LICENSE)。
+本仓库采用 **MIT + NO CLAUDE License（`MITNC-1.0` / `LicenseRef-MITNC-1.0`）** 发布，
+按"有用"的目的分发，但**不提供任何担保**，甚至不包含适销性或特定用途适用性的默示担保。
+详见 [LICENSE](LICENSE) 与 [CLAUDE.md](CLAUDE.md)。
 
 ---
 
-## 为什么本项目以 AGPL-3.0 发布
+## 许可证边界说明
 
-本项目的**协议知识**来自下列以 AGPL-3.0 发布的项目。虽然实现代码（Kotlin）
-是本项目独立编写的，但协议契约、接口语义与大量实测结论源自对这些项目的阅读与
-真机验证，因此本项目遵循同一许可证发布。
+本项目的 Android 客户端实现代码以 **`MITNC-1.0`**（`LicenseRef-MITNC-1.0`）发布。
+下方列出的上游相机端项目以及 [camera-daemon/](camera-daemon/) 中面向 `nx-remote-controller-mod`
+的补丁仍各自遵循其原有许可证（例如 **AGPL-3.0**）。
 
 ---
 
