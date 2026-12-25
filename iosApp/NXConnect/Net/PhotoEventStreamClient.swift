@@ -259,6 +259,20 @@ final class TetherCoordinator: ObservableObject {
         }
     }
 
+    private func markSseConnected() {
+        isConnected = true
+        lastError = nil
+        sseBackoffNs = 1_000_000_000
+    }
+
+    private func enqueueSseEvent(_ event: PhotoEvent) {
+        if event.id > 0 { lastEventId = event.id }
+        if mode.matches(event) && dedup.markIfNew(event, mode: mode) {
+            pendingQueue.append(event)
+            queuedCount = pendingQueue.count
+        }
+    }
+
     private func runSseLoop(client: NxCameraClient) async {
         sseBackoffNs = 1_000_000_000
         while !Task.isCancelled && isRunning {
@@ -272,21 +286,10 @@ final class TetherCoordinator: ObservableObject {
                     url: url,
                     lastEventId: lastEventId,
                     onConnected: { [weak self] in
-                        await MainActor.run {
-                            self?.isConnected = true
-                            self?.lastError = nil
-                            self?.sseBackoffNs = 1_000_000_000
-                        }
+                        await self?.markSseConnected()
                     },
                     onEvent: { [weak self] event in
-                        await MainActor.run {
-                            guard let self = self else { return }
-                            if event.id > 0 { self.lastEventId = event.id }
-                            if self.mode.matches(event) && self.dedup.markIfNew(event, mode: self.mode) {
-                                self.pendingQueue.append(event)
-                                self.queuedCount = self.pendingQueue.count
-                            }
-                        }
+                        await self?.enqueueSseEvent(event)
                     }
                 )
             } catch PhotoEventStreamClient.StreamError.unsupported {

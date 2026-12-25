@@ -285,7 +285,7 @@ final class NxCameraClient: Sendable {
 
     /// Streams full file download to a temporary local file URL for low peak RAM.
     func downloadFile(relPath: String) async throws -> URL {
-        guard let url = fileURL(relPath) else {
+        guard let url = fileURL(relPath: relPath) else {
             throw NxError.invalidURL(relPath)
         }
         var req = URLRequest(url: url, timeoutInterval: 180.0)

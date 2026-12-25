@@ -268,7 +268,7 @@ enum CameraDiscovery {
 
         var info = CameraInfo.parse(data: helloData)
         if let infoURL = URL(string: "\(base)/api/v1/camera/info") {
-            var infoReq = URLRequest(url: infoURL, timeoutInterval: min(timeout + 0.4, 2.0))
+            let infoReq = URLRequest(url: infoURL, timeoutInterval: min(timeout + 0.4, 2.0))
             if let (infoData, infoResp) = try? await session.data(for: infoReq),
                let infoHttp = infoResp as? HTTPURLResponse,
                infoHttp.statusCode == 200,
