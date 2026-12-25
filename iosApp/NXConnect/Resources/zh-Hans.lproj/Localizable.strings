@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+
+"tab.connect" = "连接";
+"tab.gallery" = "相册";
+"tab.live" = "取景";
+"tab.tether" = "边拍边传";
+"tab.tools" = "工具";
+
+"tools.sound" = "快门音";
+"tools.lut" = "LUT";
+
+"action.refresh" = "刷新";
+"action.retry" = "重试";
+"action.cancel" = "取消";
+"common.not_connected" = "请先连接相机。";
+
+"profile.pure_reframe" = "Reframe 无线相簿 (8181)";
+"profile.reframe_companion" = "Reframe + 伴侣包";
+"profile.pure_metol" = "Metol (v2)";
+"profile.reframe_metol" = "Reframe + Metol";
+"profile.unknown" = "旧版守护进程";
+
+"error.no_wifi" = "请先将 iPhone 连接到相机 Wi-Fi。";
+"error.photo_permission" = "需要相册添加权限才能保存照片。";
+"error.time_sync_v2_only" = "HTTP 时间同步需要相机端 v2 守护进程。";
+
+"banner.resign_fmt" = "侧载证书提醒：距 7 天重签还剩 %d 天。";
+"banner.resign_reset" = "已重签";
+"banner.lut_conflict" = "检测到同时安装 Reframe 与 Metol，请勿同时叠加 Picture Wizard LUT 与 Metol LUT。";
+"resign.marked_reset" = "已重置 7 天重签计时。";
+
+"connect.status.idle" = "未连接";
+"connect.disconnect" = "断开";
+"connect.section.discover" = "发现相机（纯 HTTP，无组播）";
+"connect.auto_discover" = "自动探测相机";
+"connect.ip_placeholder" = "相机 IP（如 192.168.43.1）";
+"connect.btn_connect" = "连接";
+"connect.advanced_port" = "自定义端口（可选，如 8181）";
+"connect.port_placeholder" = "留空则自动探测 80/8181";
+"connect.disconnected" = "已断开连接。";
+"connect.error.empty_ip" = "请输入相机 IP 地址。";
+"connect.sync_time" = "同步相机时间（HTTP）";
+"connect.time_synced" = "时间已同步：%@";
+"connect.section.preferences" = "外观与侧载";
+"connect.help_title" = "连接帮助";
+"connect.help_body" = "1. 在相机端开启遥控服务（或 Reframe 无线相簿）。\n2. 在 iPhone 设置中连接相机热点（忽略“无互联网连接”提示）。\n3. 点击“自动探测”——iOS 采用 HTTP 子网扫描替代 UDP 组播，免费 Apple ID 可用。\n4. 第一阶段全部功能均为纯 HTTP，无需 SSH。";
+
+"discover.starting" = "正在扫描局域网 Wi-Fi…";
+"discover.checking_cache" = "正在验证上次 IP %@…";
+"discover.priority_scan" = "正在探测 %d 个优先地址…";
+"discover.subnet_scan" = "正在扫描网段 %@…";
+"discover.verifying_ip" = "正在验证 %@…";
+"discover.ip_no_response" = "%@ 未响应 NX 守护进程或 Reframe 相簿。";
+"discover.not_found" = "未找到相机，请检查 Wi-Fi 或手动输入 IP。";
+
+"info.model" = "机型";
+"info.firmware" = "固件";
+"info.battery" = "电量";
+"info.mode" = "模式";
+
+"settings.theme" = "外观";
+"settings.theme.system" = "跟随系统";
+"settings.theme.light" = "浅色";
+"settings.theme.dark" = "深色";
+"settings.resign_days_fmt" = "7 天重签周期：剩余 %d 天";
+
+"gallery.empty" = "此目录暂无媒体文件。";
+"gallery.preview_unavailable" = "暂无预览图。";
+"gallery.save_preview" = "保存预览";
+"gallery.save_original" = "保存原图";
+"gallery.downloading" = "正在下载…";
+"gallery.saved" = "已保存到相册。";
+
+"live.unavailable" = "实时取景需要 80 端口守护进程。";
+"live.connecting" = "正在连接实时取景…";
+"live.mjpeg_v2_only" = "等待画面（升级 v2 守护进程可获 20 fps MJPEG）。";
+"live.lcd_off" = "关屏";
+"live.lcd_on" = "开屏";
+"live.led_off" = "关灯";
+
+"tether.status.listening" = "正在监听新照片";
+"tether.status.reconnecting" = "正在重连…";
+"tether.status.stopped" = "边拍边传已停止";
+"tether.start" = "开启边拍边传";
+"tether.stop" = "停止";
+"tether.mode.title" = "传输筛选";
+"tether.mode.jpg" = "仅 JPG";
+"tether.mode.jpg_raw" = "JPG+RAW";
+"tether.mode.preview" = "仅预览";
+"tether.mode.note" = "使用相机 v2 SSE 推送（/api/v1/fs/events），断线重连支持 64 张补发。";
+"tether.stat.saved" = "已保存";
+"tether.stat.queued" = "队列中";
+"tether.stat.failed" = "失败";
+"tether.last_photo" = "最近保存";
+"tether.error.unsupported" = "边拍边传需要相机端 v2 守护进程 SSE（/api/v1/fs/events）。";
+"tether.ios_note_title" = "前台边拍边传说明（iOS）";
+"tether.ios_note_body" = "免费 Apple ID 无法维持长期后台 Socket。请保持此页面在前台，或点击月亮图标进入低功耗暗屏模式。切后台时系统会给予约 30 秒完成当前文件写入。";
+"tether.pocket_active" = "口袋暗屏模式运行中";
+"tether.pocket_tap" = "轻触任意位置唤醒屏幕";
+
+"sound.section.status" = "相机快门音";
+"sound.custom_active" = "当前音效";
+"sound.stock" = "相机默认";
+"sound.eshutter_toggle" = "电子快门发声";
+"sound.test_camera" = "相机试听";
+"sound.reset_stock" = "恢复默认";
+"sound.v2_required" = "快门音 HTTP 管理需要相机端 v2 守护进程。";
+"sound.section.presets" = "内置预设（WAV）";
+"sound.upload" = "上传";
+"sound.preset.slr_classic" = "经典单反";
+"sound.preset.rangefinder" = "旁轴布帘";
+"sound.preset.mirrorless_crisp" = "清脆微单";
+"sound.preset.street_soft" = "轻柔街拍";
+"sound.preset.film_retro" = "复古胶片";
+"sound.section.custom" = "自定义音效";
+"sound.custom_hint" = "支持导入 .wav 或 .ogg 文件（≤ 512 KB）。WAV 支持在 iPhone 本地试听。";
+"sound.pick_file" = "选择音频文件";
+"sound.error.too_large" = "音频文件超过 512 KB 限制。";
+"sound.error.bad_format" = "不支持的格式：必须是有效的 WAV 或 OGG。";
+"sound.toast.enabled" = "已开启电子快门发声。";
+"sound.toast.disabled" = "已关闭电子快门发声。";
+"sound.toast.playing" = "正在相机上试听。";
+"sound.toast.reset" = "已恢复默认快门音。";
+"sound.toast.uploaded" = "自定义快门音已上传。";
+
+"lut.active_label" = "当前风格";
+"lut.none" = "关闭（原厂）";
+"lut.turn_off" = "关闭";
+"lut.strength" = "强度";
+"lut.section.standard" = "标准风格";
+"lut.section.vlog" = "V-Log 风格";
+"lut.section.trash" = "回收站";
+"lut.empty" = "暂无 LUT。";
+"lut.apply" = "应用";
+"lut.move_top" = "置顶";
+"lut.move_up" = "上移";
+"lut.move_down" = "下移";
+"lut.delete" = "移入回收站";
+"lut.restore" = "恢复";
+"lut.import_title" = "导入原生 LUT（.bin）";
+"lut.import_hint" = "通过纯 HTTP 上传 Metol 原生 LUT 文件（19,652 或 19,712 字节）。";
+"lut.pick_bin" = "选择 .bin 文件";
+"lut.import_name_placeholder" = "名称（A-Z、0-9、_、-，最多 24 位）";
+"lut.domain" = "域";
+"lut.upload" = "上传";
+"lut.v2_required" = "免 SSH LUT 管理需要安装 Metol 与 v2 守护进程。";
+"lut.error.invalid_size" = "文件大小必须为 19,652 或 19,712 字节。";

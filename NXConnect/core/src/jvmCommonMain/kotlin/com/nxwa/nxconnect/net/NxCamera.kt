@@ -147,7 +147,7 @@ class NxCamera(
      * 真机字段名是 `fw_ver` / `mac_address`（不是 swagger 描述的 firmware/mac），
      * 这里同时兼容两种写法。
      */
-    internal fun parseInfo(text: String): CameraInfo = try {
+    fun parseInfo(text: String): CameraInfo = try {
         val o = MiniJson.parseObject(text)
         CameraInfo(
             model = MiniJson.strAny(o, "model", "camera", "modelName"),

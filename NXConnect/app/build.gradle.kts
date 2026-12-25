@@ -103,6 +103,10 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("test").kotlin.srcDir(rootProject.file("core/src/testSupport/kotlin"))
+    }
+
     testOptions {
         // 协议层刻意做成纯 JVM（不碰 Android 类），所以这里不需要 Android 资源，
         // 也不允许用 returnDefaultValues 掩盖“误用平台类”的问题。
@@ -118,6 +122,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
