@@ -32,8 +32,6 @@ targets:
       - path: NXConnect
         excludes:
           - "**/*.md"
-    info:
-      path: NXConnect/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nxwa.nxconnect
