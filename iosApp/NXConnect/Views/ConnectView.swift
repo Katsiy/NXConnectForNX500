@@ -24,6 +24,7 @@ struct ConnectView: View {
                     helpDisclosureCard
                 }
                 .padding(16)
+                .padding(.bottom, 20)
             }
             .background(NxTheme.background)
             .navigationTitle("NXConnect")

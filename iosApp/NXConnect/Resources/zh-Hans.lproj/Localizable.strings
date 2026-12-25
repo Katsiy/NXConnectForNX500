@@ -31,7 +31,7 @@
 
 "connect.status.idle" = "未连接";
 "connect.disconnect" = "断开";
-"connect.section.discover" = "发现相机（纯 HTTP，无组播）";
+"connect.section.discover" = "发现相机";
 "connect.auto_discover" = "自动探测相机";
 "connect.ip_placeholder" = "相机 IP（如 192.168.43.1）";
 "connect.btn_connect" = "连接";

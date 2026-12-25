@@ -38,13 +38,8 @@
 	<string>NXConnect connects directly to your Samsung NX camera over local Wi-Fi (HTTP ports 80/8181) for live view, photo transfer, LUTs, and shutter sound control. / NXConnect 通过局域网 Wi-Fi（HTTP 80/8181 端口）直连三星 NX 相机，用于实时取景、传图、LUT 与快门音管理。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>NXConnect saves downloaded camera photos and previews to your Photo Library. / NXConnect 需要写入相册权限以保存从相机下载的照片与预览图。</string>
-	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string></string>
-		<key>UIImageName</key>
-		<string></string>
-	</dict>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>arm64</string>

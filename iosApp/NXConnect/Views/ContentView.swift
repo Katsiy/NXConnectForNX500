@@ -16,49 +16,51 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                if appState.shouldShowResignReminder {
-                    resignBanner
-                }
-                if appState.isConnected && appState.profile.hasLutConflictWarning && !appState.dismissLutConflictBanner {
-                    lutConflictBanner
-                }
+            TabView(selection: $selectedTab) {
+                ConnectView()
+                    .tabItem {
+                        Label(LocalizedStringKey("tab.connect"), systemImage: "camera.aperture")
+                    }
+                    .tag(Tab.connect)
 
-                TabView(selection: $selectedTab) {
-                    ConnectView()
+                GalleryView()
+                    .tabItem {
+                        Label(LocalizedStringKey("tab.gallery"), systemImage: "photo.on.rectangle.angled")
+                    }
+                    .tag(Tab.gallery)
+
+                if !appState.isConnected || appState.profile.supportsRemote {
+                    LiveView()
                         .tabItem {
-                            Label(LocalizedStringKey("tab.connect"), systemImage: "camera.aperture")
+                            Label(LocalizedStringKey("tab.live"), systemImage: "viewfinder")
                         }
-                        .tag(Tab.connect)
+                        .tag(Tab.live)
 
-                    GalleryView()
+                    TetherView()
                         .tabItem {
-                            Label(LocalizedStringKey("tab.gallery"), systemImage: "photo.on.rectangle.angled")
+                            Label(LocalizedStringKey("tab.tether"), systemImage: "arrow.down.circle")
                         }
-                        .tag(Tab.gallery)
+                        .tag(Tab.tether)
 
-                    if !appState.isConnected || appState.profile.supportsRemote {
-                        LiveView()
-                            .tabItem {
-                                Label(LocalizedStringKey("tab.live"), systemImage: "viewfinder")
-                            }
-                            .tag(Tab.live)
-
-                        TetherView()
-                            .tabItem {
-                                Label(LocalizedStringKey("tab.tether"), systemImage: "arrow.down.circle")
-                            }
-                            .tag(Tab.tether)
-
-                        ToolsHubView()
-                            .tabItem {
-                                Label(LocalizedStringKey("tab.tools"), systemImage: "slider.horizontal.3")
-                            }
-                            .tag(Tab.tools)
+                    ToolsHubView()
+                        .tabItem {
+                            Label(LocalizedStringKey("tab.tools"), systemImage: "slider.horizontal.3")
+                        }
+                        .tag(Tab.tools)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if appState.shouldShowResignReminder || (appState.isConnected && appState.profile.hasLutConflictWarning && !appState.dismissLutConflictBanner) {
+                    VStack(spacing: 0) {
+                        if appState.shouldShowResignReminder {
+                            resignBanner
+                        }
+                        if appState.isConnected && appState.profile.hasLutConflictWarning && !appState.dismissLutConflictBanner {
+                            lutConflictBanner
+                        }
                     }
                 }
             }
-            .background(NxTheme.background.ignoresSafeArea())
 
             if let toast = appState.toastMessage {
                 Text(toast)
@@ -68,10 +70,11 @@ struct ContentView: View {
                     .padding(.vertical, 9)
                     .background(Color.black.opacity(0.82))
                     .clipShape(Capsule())
-                    .padding(.bottom, 64)
+                    .padding(.bottom, 72)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .background(NxTheme.background.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.2), value: appState.toastMessage)
         .onChange(of: appState.isConnected) { connected in
             if connected && selectedTab == .connect && appState.profile.isReframeOnly {

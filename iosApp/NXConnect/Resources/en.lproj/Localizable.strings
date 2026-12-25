@@ -31,7 +31,7 @@
 
 "connect.status.idle" = "Not Connected";
 "connect.disconnect" = "Disconnect";
-"connect.section.discover" = "Find Camera (HTTP, No Multicast)";
+"connect.section.discover" = "Find Camera";
 "connect.auto_discover" = "Auto-Discover Camera";
 "connect.ip_placeholder" = "Camera IP (e.g. 192.168.43.1)";
 "connect.btn_connect" = "Connect";

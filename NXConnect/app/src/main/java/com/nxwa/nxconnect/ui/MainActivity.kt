@@ -190,7 +190,7 @@ class MainActivity : AppCompatActivity() {
             R.color.nx_err -> R.color.nx_error
             else -> R.color.nx_outline
         }
-        TintUtil.tintBackground(b.statusDot.background, dotColor)?.let { b.statusDot.background = it }
+        TintUtil.tintBackground(b.statusDot.background, dotColor, context = this)?.let { b.statusDot.background = it }
     }
 
     private fun refreshThemeButtonLabel() {
@@ -213,9 +213,11 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.theme_dialog_title)
             .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                ThemePrefs.set(this, modes[which])
-                refreshThemeButtonLabel()
+                val chosen = modes[which]
                 dialog.dismiss()
+                if (ThemePrefs.get(this) != chosen) {
+                    b.root.post { ThemePrefs.set(this, chosen) }
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

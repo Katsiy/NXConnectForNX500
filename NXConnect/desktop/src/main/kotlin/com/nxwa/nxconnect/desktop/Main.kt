@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -64,10 +66,23 @@ import com.nxwa.nxconnect.desktop.ui.SoundScreen
 import com.nxwa.nxconnect.desktop.ui.StackScreen
 import com.nxwa.nxconnect.desktop.ui.TetherScreen
 import com.nxwa.nxconnect.remote.KeyMap
+import org.jetbrains.skia.Image as SkiaImage
 
 fun main() = application {
     val scope = rememberCoroutineScope()
     val state = remember { DesktopAppState(scope) }
+    val appIcon = remember {
+        runCatching {
+            val bytes = DesktopAppState::class.java.getResourceAsStream("/app_icon.png")?.use { it.readBytes() }
+                ?: return@runCatching null
+            val img = SkiaImage.makeFromEncoded(bytes)
+            try {
+                BitmapPainter(img.toComposeImageBitmap())
+            } finally {
+                img.close()
+            }
+        }.getOrNull()
+    }
 
     DisposableEffect(Unit) {
         onDispose { state.shutdown() }
@@ -78,6 +93,7 @@ fun main() = application {
             state.shutdown()
             exitApplication()
         },
+        icon = appIcon,
         title = "${state.strings.appTitle} — ${state.strings.appSubtitle}",
         state = rememberWindowState(width = 1280.dp, height = 820.dp),
         onPreviewKeyEvent = { ev ->

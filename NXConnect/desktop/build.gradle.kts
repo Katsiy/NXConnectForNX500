@@ -56,6 +56,7 @@ compose.desktop {
             modules("java.desktop", "java.prefs", "java.logging", "java.naming", "jdk.crypto.mscapi")
 
             windows {
+                iconFile.set(project.file("src/main/resources/app_icon.ico"))
                 menuGroup = "NXConnect"
                 perUserInstall = true
                 shortcut = true
@@ -94,12 +95,14 @@ tasks.register("packagePortable") {
             .takeIf { it.exists() }
             ?: File(System.getProperty("java.home"), "bin/jpackage")
 
+        val iconFile = project.file("src/main/resources/app_icon.ico")
         val args = listOf(
             jpackageExe.absolutePath,
             "--type", "app-image",
             "--name", "NXConnect Desktop",
             "--app-version", "1.2.0",
             "--vendor", "nxwa",
+            "--icon", iconFile.absolutePath,
             "--input", inputDir.absolutePath,
             "--dest", outDir.absolutePath,
             "--main-jar", mainJar.name,
