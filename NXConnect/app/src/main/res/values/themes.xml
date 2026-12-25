@@ -46,10 +46,45 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
-    <!-- Material 3 Filled + subtle hairline border for crisp depth in dark mode -->
+    <!-- ============ Typography Hierarchy ============ -->
+    <style name="NxDisplayTitle">
+        <item name="android:textColor">@color/nx_on_surface</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+
+    <style name="NxCardTitle">
+        <item name="android:textColor">@color/nx_on_surface</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <style name="NxSectionLabel">
+        <item name="android:textColor">@color/nx_on_surface_variant</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.03</item>
+    </style>
+
+    <style name="NxSectionTitle">
+        <item name="android:textColor">@color/nx_on_surface</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="NxNote">
+        <item name="android:textColor">@color/nx_text_note</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <!-- ============ Surfaces & Cards (Calm 1dp Hairline Elevation) ============ -->
     <style name="NxCard" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">@color/nx_surface_container</item>
-        <item name="cardCornerRadius">20dp</item>
+        <item name="cardCornerRadius">18dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/nx_outline_variant</item>
         <item name="strokeWidth">1dp</item>
@@ -58,7 +93,7 @@
 
     <style name="NxActionTile" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">@color/nx_surface_container</item>
-        <item name="cardCornerRadius">20dp</item>
+        <item name="cardCornerRadius">16dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/nx_outline_variant</item>
         <item name="strokeWidth">1dp</item>
@@ -67,17 +102,35 @@
         <item name="rippleColor">@color/nx_primary_container</item>
     </style>
 
+    <!-- ============ Buttons ============ -->
     <style name="NxButton" parent="Widget.Material3.Button">
         <item name="cornerRadius">14dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0.01</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <style name="NxButton.Hero" parent="Widget.Material3.Button">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="backgroundTint">@color/nx_primary</item>
+        <item name="android:textColor">@color/nx_on_primary</item>
+        <item name="iconTint">@color/nx_on_primary</item>
     </style>
 
     <style name="NxButton.Outlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="cornerRadius">14dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
         <item name="strokeColor">@color/nx_outline_variant</item>
         <item name="strokeWidth">1dp</item>
     </style>
@@ -86,19 +139,65 @@
         <item name="cornerRadius">14dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="backgroundTint">@color/nx_surface_container_high</item>
+        <item name="android:textColor">@color/nx_on_surface</item>
+        <item name="iconTint">@color/nx_on_surface</item>
+        <item name="strokeColor">@color/nx_outline_variant</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 
     <style name="NxButton.Compact" parent="Widget.Material3.Button.TonalButton">
-        <item name="cornerRadius">12dp</item>
-        <item name="android:minHeight">38dp</item>
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">34dp</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">12dp</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="backgroundTint">@color/nx_surface_container_high</item>
+        <item name="android:textColor">@color/nx_on_surface</item>
+        <item name="iconTint">@color/nx_on_surface</item>
     </style>
 
+    <style name="NxButton.DangerPill" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="backgroundTint">@color/nx_error_container</item>
+        <item name="android:textColor">@color/nx_on_error_container</item>
+    </style>
+
+    <!-- ============ Segmented Appearance Control ============ -->
+    <style name="NxSegmentButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">10dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="backgroundTint">@color/nx_segment_bg</item>
+        <item name="android:textColor">@color/nx_segment_text</item>
+        <item name="strokeColor">@color/nx_segment_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- ============ Chips & Toolbars ============ -->
     <style name="NxChip" parent="Widget.Material3.Chip.Filter">
         <item name="chipCornerRadius">12dp</item>
         <item name="chipStrokeColor">@color/nx_outline_variant</item>
@@ -113,8 +212,10 @@
         <item name="android:background">@android:color/transparent</item>
         <item name="titleTextColor">@color/nx_on_surface</item>
         <item name="subtitleTextColor">@color/nx_on_surface_variant</item>
+        <item name="navigationIconTint">@color/nx_on_surface</item>
     </style>
 
+    <!-- ============ Camera Info Table ============ -->
     <style name="NxInfoLabel">
         <item name="android:textColor">@color/nx_on_surface_variant</item>
         <item name="android:textSize">13sp</item>
@@ -128,36 +229,30 @@
         <item name="android:paddingTop">6dp</item>
         <item name="android:paddingBottom">6dp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:fontFeatureSettings">tnum</item>
     </style>
 
-    <style name="NxSectionTitle">
-        <item name="android:textColor">@color/nx_on_surface</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.02</item>
-    </style>
-
-    <style name="NxNote">
-        <item name="android:textColor">@color/nx_text_note</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:lineSpacingExtra">3dp</item>
-    </style>
-
+    <!-- ============ Remote Hardware Key Buttons ============ -->
     <style name="NxKeyButton" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minWidth">0dp</item>
-        <item name="android:minHeight">42dp</item>
+        <item name="android:minHeight">44dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:textSize">12sp</item>
-        <item name="android:paddingStart">4dp</item>
-        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
         <item name="android:letterSpacing">0</item>
         <item name="cornerRadius">12dp</item>
+        <item name="backgroundTint">@color/nx_surface_container_low</item>
+        <item name="android:textColor">@color/nx_on_surface</item>
         <item name="strokeColor">@color/nx_outline_variant</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 
     <style name="NxKeyButton.Hold">
+        <item name="backgroundTint">@color/nx_primary_container</item>
         <item name="strokeColor">@color/nx_primary</item>
-        <item name="android:textColor">@color/nx_primary</item>
+        <item name="android:textColor">@color/nx_on_primary_container</item>
     </style>
 </resources>

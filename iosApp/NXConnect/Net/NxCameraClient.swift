@@ -320,6 +320,63 @@ final class NxCameraClient: Sendable {
         return data
     }
 
+    /// Fetches incremental OSD mirror delta frame via `POST /api/v1/osd/get` (or `?z=1` when `useZlib`).
+    ///
+    /// Enforces the daemon `last_hashs[120]` invariant: `hashsParam` MUST be exactly 120 8-char
+    /// lowercase hex hashes (960 chars). Returns empty `Data()` on HTTP 200 standby responses.
+    /// Automatically inflates RFC 1950 zlib payloads when `X-OSD-Encoding: zlib` is returned.
+    func fetchOsd(hashsParam: String, useZlib: Bool) async throws -> Data {
+        guard !isReframeOnly else {
+            throw NxError.notSupported("OSD mirror requires daemon")
+        }
+        guard hashsParam.count == OsdProtocol.maxBlocks * 8,
+              hashsParam.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }) else {
+            throw NxError.invalidResponse(
+                "OSD hashs must be \(OsdProtocol.maxBlocks) lowercase 8-char hex values"
+            )
+        }
+
+        let path = useZlib ? "/api/v1/osd/get?z=1" : "/api/v1/osd/get"
+        let full = "\(baseURL)\(path)"
+        guard let url = URL(string: full) else { throw NxError.invalidURL(full) }
+
+        var req = URLRequest(url: url, timeoutInterval: 5.0)
+        req.httpMethod = "POST"
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.setValue("keep-alive", forHTTPHeaderField: "Connection")
+        req.httpBody = Data("hashs=\(hashsParam)".utf8)
+
+        let (data, resp) = try await session.data(for: req)
+        guard let http = resp as? HTTPURLResponse else {
+            throw NxError.invalidResponse("Non-HTTP response for \(path)")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw NxError.httpStatus(http.statusCode, "osd/get")
+        }
+        guard !data.isEmpty else { return Data() }
+
+        if useZlib,
+           let enc = http.value(forHTTPHeaderField: "X-OSD-Encoding"),
+           enc.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "zlib" {
+            return try OsdProtocol.inflateZlib(data)
+        }
+        return data
+    }
+
+    /// Injects a virtual touch click at camera frame coordinates `(x, y)` (`mousemove`, `mousedown`, `mouseup`).
+    func mouseClick(x: Int, y: Int) async throws {
+        guard !isReframeOnly else {
+            throw NxError.notSupported("Touch injection requires daemon")
+        }
+        let (_, h1) = try await get(pathAndQuery: "/api/v1/input/inject?mousemove=\(x)-\(y)", timeout: 4.0)
+        if h1.statusCode >= 400 { throw NxError.httpStatus(h1.statusCode, "mousemove") }
+        let (_, h2) = try await get(pathAndQuery: "/api/v1/input/inject?mousedown=1", timeout: 4.0)
+        if h2.statusCode >= 400 { throw NxError.httpStatus(h2.statusCode, "mousedown") }
+        let (_, h3) = try await get(pathAndQuery: "/api/v1/input/inject?mouseup=1", timeout: 4.0)
+        if h3.statusCode >= 400 { throw NxError.httpStatus(h3.statusCode, "mouseup") }
+    }
+
     func eventsURL(since: Int64? = nil) -> URL? {
         if let since = since, since >= 0 {
             return URL(string: "\(baseURL)/api/v1/fs/events?since=\(since)")
@@ -362,6 +419,28 @@ final class NxCameraClient: Sendable {
             try? await keyUp(CameraKeyMap.s1)
             throw error
         }
+        try? await keyUp(CameraKeyMap.s1)
+    }
+
+    /// Starts a Bulb long exposure (`S1` down -> 450ms AF wait -> `S2` down).
+    /// Always releases `S2 -> 120ms -> S1` if cancelled or if an error occurs before completion.
+    func startBulbExposure() async throws {
+        try Task.checkCancellation()
+        try await keyDown(CameraKeyMap.s1)
+        do {
+            try await Task.sleep(nanoseconds: 450_000_000)
+            try Task.checkCancellation()
+            try await keyDown(CameraKeyMap.s2)
+        } catch {
+            await stopBulbExposure()
+            throw error
+        }
+    }
+
+    /// Safely releases Bulb shutter (`S2` up -> 120ms -> `S1` up). Never leaves shutter stuck down.
+    func stopBulbExposure() async {
+        try? await keyUp(CameraKeyMap.s2)
+        try? await Task.sleep(nanoseconds: 120_000_000)
         try? await keyUp(CameraKeyMap.s1)
     }
 

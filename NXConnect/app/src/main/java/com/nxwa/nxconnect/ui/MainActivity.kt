@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private var capdtmReader: NxCapdtmReader? = null
     private var capdtmRowsShown = false
+    private var updatingThemeToggle = false
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -133,9 +134,8 @@ class MainActivity : AppCompatActivity() {
         b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
         b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
         b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
-        b.btnTheme.setOnClickListener { showThemeDialog() }
         b.btnReframeGuide.setOnClickListener { showReframeCompanionDialog() }
-        refreshThemeButtonLabel()
+        wireThemeToggle()
 
         lifecycleScope.launch {
             AutoTransferService.state.collect { renderAutoTransferTile(it) }
@@ -181,46 +181,43 @@ class MainActivity : AppCompatActivity() {
         text?.let { b.statusLine.text = it }
     }
 
-    private fun status(text: String, colorRes: Int = R.color.nx_text_dim) {
+    private fun status(text: String, colorRes: Int = R.color.nx_on_surface) {
         b.statusLine.text = text
         b.statusLine.setTextColor(ContextCompat.getColor(this, colorRes))
-        val dotColor = when (colorRes) {
-            R.color.nx_ok -> R.color.nx_ok
-            R.color.nx_warn -> R.color.nx_warn
-            R.color.nx_err -> R.color.nx_error
-            else -> R.color.nx_outline
+        val (dotColor, haloColor) = when (colorRes) {
+            R.color.nx_ok -> R.color.nx_ok to R.color.nx_ok_container
+            R.color.nx_warn -> R.color.nx_warn to R.color.nx_warn_container
+            R.color.nx_err -> R.color.nx_error to R.color.nx_error_container
+            else -> R.color.nx_outline to R.color.nx_dot_halo
         }
         TintUtil.tintBackground(b.statusDot.background, dotColor, context = this)?.let { b.statusDot.background = it }
+        TintUtil.tintBackground(b.statusDotHalo.background, haloColor, context = this)?.let { b.statusDotHalo.background = it }
     }
 
-    private fun refreshThemeButtonLabel() {
-        val labelRes = when (ThemePrefs.get(this)) {
-            ThemePrefs.Mode.SYSTEM -> R.string.theme_btn_system
-            ThemePrefs.Mode.LIGHT -> R.string.theme_btn_light
-            ThemePrefs.Mode.DARK -> R.string.theme_btn_dark
-        }
-        b.btnTheme.setText(labelRes)
-    }
-
-    private fun showThemeDialog() {
-        val modes = ThemePrefs.Mode.entries
-        val labels = arrayOf(
-            getString(R.string.theme_system),
-            getString(R.string.theme_light),
-            getString(R.string.theme_dark),
-        )
-        val currentIdx = modes.indexOf(ThemePrefs.get(this)).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.theme_dialog_title)
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                val chosen = modes[which]
-                dialog.dismiss()
-                if (ThemePrefs.get(this) != chosen) {
-                    b.root.post { ThemePrefs.set(this, chosen) }
-                }
+    private fun wireThemeToggle() {
+        refreshThemeToggle()
+        b.themeToggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || updatingThemeToggle) return@addOnButtonCheckedListener
+            val chosen = when (checkedId) {
+                R.id.btnThemeLight -> ThemePrefs.Mode.LIGHT
+                R.id.btnThemeDark -> ThemePrefs.Mode.DARK
+                else -> ThemePrefs.Mode.SYSTEM
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            if (ThemePrefs.get(this) != chosen) {
+                b.root.post { ThemePrefs.set(this, chosen) }
+            }
+        }
+    }
+
+    private fun refreshThemeToggle() {
+        val targetId = when (ThemePrefs.get(this)) {
+            ThemePrefs.Mode.LIGHT -> R.id.btnThemeLight
+            ThemePrefs.Mode.DARK -> R.id.btnThemeDark
+            ThemePrefs.Mode.SYSTEM -> R.id.btnThemeSystem
+        }
+        updatingThemeToggle = true
+        b.themeToggleGroup.check(targetId)
+        updatingThemeToggle = false
     }
 
     private fun showReframeCompanionDialog() {
@@ -589,6 +586,7 @@ class MainActivity : AppCompatActivity() {
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.nx_on_surface))
                 setTypeface(null, Typeface.BOLD)
+                fontFeatureSettings = "tnum"
                 setPadding(0, dp(6), 0, dp(6))
             },
         )

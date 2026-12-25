@@ -126,34 +126,39 @@ struct ContentView: View {
     }
 }
 
-/// Groups Metol LUT (gated by `FirmwareProfile.supportsLut`) and Shutter Sound inside one clean tab.
+/// Groups Shutter Sound, offline multi-frame Denoise, and Metol LUT (gated by `FirmwareProfile.supportsLut`) inside one clean tab.
 struct ToolsHubView: View {
     @EnvironmentObject private var appState: AppState
-    @State private var selection: Tool = .sound
+    @State private var selection: Tool = .stack
 
     enum Tool: Hashable {
         case sound
+        case stack
         case lut
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if appState.profile.supportsLut {
-                    Picker("", selection: $selection) {
-                        Text(LocalizedStringKey("tools.sound")).tag(Tool.sound)
+                Picker("", selection: $selection) {
+                    Text(LocalizedStringKey("tools.sound")).tag(Tool.sound)
+                    Text(LocalizedStringKey("tools.stack")).tag(Tool.stack)
+                    if appState.profile.supportsLut {
                         Text(LocalizedStringKey("tools.lut")).tag(Tool.lut)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(NxTheme.surfaceLow)
                 }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(NxTheme.surfaceLow)
 
                 Group {
-                    if selection == .lut && appState.profile.supportsLut {
+                    switch selection {
+                    case .lut where appState.profile.supportsLut:
                         LutView()
-                    } else {
+                    case .stack:
+                        StackView()
+                    default:
                         SoundView()
                     }
                 }
@@ -163,8 +168,13 @@ struct ToolsHubView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear {
-            if !appState.profile.supportsLut {
-                selection = .sound
+            if selection == .lut && !appState.profile.supportsLut {
+                selection = appState.isConnected ? .sound : .stack
+            }
+        }
+        .onChange(of: appState.profile.supportsLut) { supportsLut in
+            if !supportsLut && selection == .lut {
+                selection = appState.isConnected ? .sound : .stack
             }
         }
     }

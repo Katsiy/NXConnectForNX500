@@ -40,4 +40,8 @@
         <item name="materialButtonStyle">@style/NxButton</item>
         <item name="toolbarStyle">@style/NxToolbar</item>
     </style>
+
+    <style name="Theme.NXConnect.Viewer" parent="Theme.NXConnect">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>

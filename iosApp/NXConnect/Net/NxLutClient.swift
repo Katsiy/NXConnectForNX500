@@ -5,8 +5,8 @@ import Foundation
 /// 100% pure-HTTP Metol LUT client (`/api/v1/lut/*`), zero SSH.
 /// Matches `camera-daemon/src/nx_ext.c` strict whitelist rules.
 enum NxLutClient {
-    static let tableBytes = 19_652
-    static let slotBytes = 19_712
+    static let tableBytes = NxLutCodec.tableBytes
+    static let slotBytes = NxLutCodec.slotBytes
 
     enum Domain: String, CaseIterable, Identifiable, Sendable {
         case std
@@ -46,19 +46,11 @@ enum NxLutClient {
     }
 
     static func isValidImportName(_ name: String) -> Bool {
-        guard (1...24).contains(name.count) else { return false }
-        guard let first = name.first, first != "_", first != "." else { return false }
-        guard !name.contains("..") else { return false }
-        return name.unicodeScalars.allSatisfy { s in
-            (s.value >= 0x30 && s.value <= 0x39) || // 0-9
-            (s.value >= 0x41 && s.value <= 0x5A) || // A-Z
-            (s.value >= 0x61 && s.value <= 0x7A) || // a-z
-            s == "_" || s == "-"
-        }
+        NxLutCodec.isValidImportName(name)
     }
 
     static func isValidNativeBin(_ data: Data) -> Bool {
-        data.count == tableBytes || data.count == slotBytes
+        NxLutCodec.isValidNativeSlot(data)
     }
 
     static func fetchState(client: NxCameraClient) async throws -> CameraLutState {
@@ -85,9 +77,12 @@ enum NxLutClient {
         }
 
         var stdItems: [LutItem] = []
+        var seenStd = Set<String>()
         if let rawStd = obj["standard"] as? [[String: Any]] {
             for item in rawStd {
-                guard let name = item["name"] as? String, !name.isEmpty, !name.hasPrefix("_") else { continue }
+                guard let name = (item["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !name.isEmpty, !name.hasPrefix("_"),
+                      seenStd.insert(name).inserted else { continue }
                 stdItems.append(LutItem(
                     name: name,
                     domain: .std,
@@ -96,10 +91,14 @@ enum NxLutClient {
                 ))
             }
         }
+        var seenVlog = Set<String>()
         let vlogItems = ((obj["vlog"] as? [String]) ?? [])
-            .filter { !$0.isEmpty && !$0.hasPrefix("_") }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("_") && seenVlog.insert($0).inserted }
             .map { LutItem(name: $0, domain: .vlog, favorite: false, active: $0 == activeBase) }
-        let trash = ((obj["trash"] as? [String]) ?? []).sorted()
+        let trash = ((obj["trash"] as? [String]) ?? [])
+            .filter { $0.hasSuffix(".bin") || $0.hasSuffix(".cube") }
+            .sorted()
 
         return CameraLutState(
             supported: true,
@@ -109,6 +108,34 @@ enum NxLutClient {
             vlog: vlogItems,
             trashFiles: trash
         )
+    }
+
+    /// Downloads a native 17³ CrCbY LUT slot (19,652 B or 19,712 B) from daemon v2 HTTP.
+    /// Automatically compiles `.cube` responses when `X-LUT-Format: cube` is returned.
+    static func downloadLutSlot(client: NxCameraClient, name: String, domain: Domain) async throws -> Data {
+        guard NxLutCodec.isValidLutName(name) else {
+            throw NxError.invalidResponse("Invalid LUT name: \(name)")
+        }
+        let (data, fmt) = try await downloadFile(client: client, name: name, domain: domain)
+        if fmt.caseInsensitiveCompare("cube") == .orderedSame {
+            guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .ascii) else {
+                throw NxError.invalidResponse("Unable to decode camera .cube response.")
+            }
+            let cube = try NxLutCodec.parseCube(text)
+            return NxLutCodec.compileCubeToNativeSlot(cube)
+        }
+        return try NxLutCodec.normalizeToSlot(data)
+    }
+
+    /// Downloads camera factory `_stock_A17.bin` table if present, returning `nil` when absent.
+    static func downloadStockA17(client: NxCameraClient) async -> Data? {
+        guard let (data, http) = try? await client.get(
+            pathAndQuery: "/api/v1/lut/file?domain=stock",
+            timeout: 8.0
+        ), http.statusCode == 200, NxLutCodec.isValidNativeSlot(data) else {
+            return nil
+        }
+        return try? NxLutCodec.normalizeToSlot(data)
     }
 
     static func downloadFile(client: NxCameraClient, name: String, domain: Domain) async throws -> (Data, String) {
@@ -155,21 +182,29 @@ enum NxLutClient {
         return try await postOp(client: client, path: "/api/v1/lut/restore?file=\(enc)")
     }
 
-    static func upload(client: NxCameraClient, name: String, domain: Domain, binData: Data) async throws -> String {
-        guard isValidImportName(name) else {
-            throw NxError.invalidResponse("Name must be 1–24 chars (A–Z, 0–9, _, -)")
+    /// Uploads a validated native `.bin` slot (19,652 B or 19,712 B) over daemon v2 HTTP.
+    static func uploadLutSlot(
+        client: NxCameraClient,
+        name: String,
+        slotBytes: Data,
+        domain: Domain = .std
+    ) async throws -> String {
+        guard NxLutCodec.isValidImportName(name) else {
+            throw NxError.invalidResponse("Name must be 1–24 chars (A–Z, a–z, 0–9, _, -), not starting with _ or .")
         }
-        guard isValidNativeBin(binData) else {
-            throw NxError.invalidResponse("LUT .bin must be 19,652 or 19,712 bytes (got \(binData.count))")
-        }
+        let normalized = try NxLutCodec.normalizeToSlot(slotBytes)
         let enc = NxURL.encodeQueryValue(name)
         let (data, http) = try await client.post(
             pathAndQuery: "/api/v1/lut/upload?name=\(enc)&domain=\(domain.rawValue)",
-            body: binData,
+            body: normalized,
             contentType: "application/octet-stream",
             timeout: 15.0
         )
         return try parseOp(data, statusCode: http.statusCode)
+    }
+
+    static func upload(client: NxCameraClient, name: String, domain: Domain, binData: Data) async throws -> String {
+        try await uploadLutSlot(client: client, name: name, slotBytes: binData, domain: domain)
     }
 
     private static func postOp(client: NxCameraClient, path: String) async throws -> String {

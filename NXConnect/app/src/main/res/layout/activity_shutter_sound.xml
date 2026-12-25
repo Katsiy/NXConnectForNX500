@@ -35,7 +35,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="24dp">
+                android:paddingBottom="28dp">
 
                 <!-- ============ Camera Status & Audible E-Shutter Card ============ -->
                 <com.google.android.material.card.MaterialCardView
@@ -55,7 +55,7 @@
                             android:orientation="horizontal">
 
                             <TextView
-                                style="@style/NxSectionTitle"
+                                style="@style/NxSectionLabel"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
@@ -71,27 +71,26 @@
 
                         <TextView
                             android:id="@+id/statusSummary"
+                            style="@style/NxCardTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/loading"
-                            android:textColor="@color/nx_on_surface"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
+                            android:layout_marginTop="10dp"
+                            android:fontFeatureSettings="tnum"
+                            android:text="@string/loading" />
 
                         <TextView
                             android:id="@+id/statusDetail"
                             style="@style/NxNote"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:text="@string/sound_path_hint" />
 
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="1dp"
-                            android:layout_marginTop="12dp"
-                            android:layout_marginBottom="10dp"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="12dp"
                             android:background="@color/nx_outline_variant" />
 
                         <LinearLayout
@@ -107,12 +106,11 @@
                                 android:orientation="vertical">
 
                                 <TextView
+                                    style="@style/NxCardTitle"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/sound_eshutter_switch"
-                                    android:textColor="@color/nx_on_surface"
-                                    android:textSize="14sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="14sp" />
 
                                 <TextView
                                     android:id="@+id/eshutterSub"
@@ -140,20 +138,24 @@
                                 android:id="@+id/btnTestCamera"
                                 style="@style/NxButton.Tonal"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
+                                android:layout_height="46dp"
                                 android:layout_weight="1"
+                                android:minHeight="46dp"
                                 android:text="@string/sound_test_camera"
-                                app:icon="@drawable/ic_volume_up" />
+                                app:icon="@drawable/ic_volume_up"
+                                app:iconSize="18dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnResetStock"
                                 style="@style/NxButton.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
+                                android:layout_height="46dp"
                                 android:layout_marginStart="10dp"
                                 android:layout_weight="1"
+                                android:minHeight="46dp"
                                 android:text="@string/sound_reset_stock"
-                                app:icon="@drawable/ic_restore" />
+                                app:icon="@drawable/ic_restore"
+                                app:iconSize="18dp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -171,7 +173,7 @@
                         android:padding="16dp">
 
                         <TextView
-                            style="@style/NxSectionTitle"
+                            style="@style/NxSectionLabel"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/sound_presets_section" />
@@ -180,14 +182,14 @@
                             style="@style/NxNote"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:text="@string/sound_presets_hint" />
 
                         <LinearLayout
                             android:id="@+id/presetsContainer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="12dp"
                             android:orientation="vertical" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -205,7 +207,7 @@
                         android:padding="16dp">
 
                         <TextView
-                            style="@style/NxSectionTitle"
+                            style="@style/NxSectionLabel"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/sound_import_section" />
@@ -214,68 +216,73 @@
                             style="@style/NxNote"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:text="@string/sound_import_hint" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPickLocal"
                             style="@style/NxButton.Outlined"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="46dp"
                             android:layout_marginTop="12dp"
+                            android:minHeight="46dp"
                             android:text="@string/sound_pick_file"
-                            app:icon="@drawable/ic_upload" />
+                            app:icon="@drawable/ic_upload"
+                            app:iconSize="18dp" />
 
                         <LinearLayout
                             android:id="@+id/pickedBox"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:background="@drawable/bg_thumb"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_card_subtle"
                             android:orientation="vertical"
-                            android:padding="12dp"
+                            android:padding="14dp"
                             android:visibility="gone">
 
                             <TextView
                                 android:id="@+id/pickedTitle"
+                                style="@style/NxCardTitle"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:ellipsize="middle"
                                 android:singleLine="true"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="13sp"
-                                android:textStyle="bold" />
+                                android:textSize="13sp" />
 
                             <TextView
                                 android:id="@+id/pickedMeta"
                                 style="@style/NxNote"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp" />
+                                android:layout_marginTop="3dp"
+                                android:fontFeatureSettings="tnum" />
 
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
+                                android:layout_marginTop="12dp"
                                 android:orientation="horizontal">
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnPreviewLocal"
-                                    style="@style/NxButton.Compact"
+                                    style="@style/NxButton.Tonal"
                                     android:layout_width="0dp"
-                                    android:layout_height="38dp"
+                                    android:layout_height="40dp"
                                     android:layout_weight="1"
-                                    android:text="@string/sound_preview_phone" />
+                                    android:minHeight="40dp"
+                                    android:text="@string/sound_preview_phone"
+                                    android:textSize="13sp" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnPushLocal"
                                     style="@style/NxButton"
                                     android:layout_width="0dp"
-                                    android:layout_height="38dp"
-                                    android:layout_marginStart="8dp"
+                                    android:layout_height="40dp"
+                                    android:layout_marginStart="10dp"
                                     android:layout_weight="1"
-                                    android:minHeight="38dp"
-                                    android:text="@string/sound_push_camera" />
+                                    android:minHeight="40dp"
+                                    android:text="@string/sound_push_camera"
+                                    android:textSize="13sp" />
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>

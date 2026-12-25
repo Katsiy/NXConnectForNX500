@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 import Foundation
+import ImageIO
 import Photos
 import UIKit
 
 /// Bounded LRU deduplicator preventing duplicate saves across SSE reconnects or JPG+SRW pairs.
-final class PhotoEventDeduplicator {
+final class PhotoEventDeduplicator: @unchecked Sendable {
     private let maxEntries: Int
     private var order: [String] = []
     private var set: Set<String> = []
@@ -149,6 +150,61 @@ enum PhotoEventStreamClient {
     }
 }
 
+/// Timestamped transfer log entry for TetherView.
+struct TetherLogEntry: Identifiable, Equatable, Sendable {
+    enum Level: String, Sendable {
+        case info
+        case success
+        case warning
+        case error
+    }
+
+    let id: UUID
+    let timestamp: Date
+    let level: Level
+    let message: String
+
+    init(id: UUID = UUID(), timestamp: Date = Date(), level: Level = .info, message: String) {
+        self.id = id
+        self.timestamp = timestamp
+        self.level = level
+        self.message = message
+    }
+}
+
+/// Memory-safe ImageIO thumbnail decoder (caps decode at `maxPixelSize` — never loads 28MP bitmaps).
+enum ImageDownsampler {
+    static func thumbnailCGImage(data: Data, maxPixelSize: Int = 1024) -> CGImage? {
+        let sourceOptions: [CFString: Any] = [
+            kCGImageSourceShouldCache: false
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        return createThumbnail(from: source, maxPixelSize: maxPixelSize)
+    }
+
+    static func thumbnailCGImage(fileURL: URL, maxPixelSize: Int = 1024) -> CGImage? {
+        let sourceOptions: [CFString: Any] = [
+            kCGImageSourceShouldCache: false
+        ]
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        return createThumbnail(from: source, maxPixelSize: maxPixelSize)
+    }
+
+    private static func createThumbnail(from source: CGImageSource, maxPixelSize: Int) -> CGImage? {
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary)
+    }
+}
+
 /// Manages foreground tethered auto-transfer with `Last-Event-ID` catch-up (64-entry daemon ring),
 /// `beginBackgroundTask` grace window for in-flight writes, and Pocket Tether keep-awake mode.
 @MainActor
@@ -162,9 +218,15 @@ final class TetherCoordinator: ObservableObject {
     @Published private(set) var queuedCount = 0
     @Published private(set) var activeFileName: String?
     @Published private(set) var lastPhotoName: String?
+    @Published private(set) var latestPhotoImage: UIImage?
+    @Published private(set) var latestPhotoImageName: String?
+    @Published private(set) var latestPhotoTime: Date?
+    @Published private(set) var eventLog: [TetherLogEntry] = []
     @Published private(set) var lastError: String?
 
     private static let lastEventIdKey = "nx.tether.last_event_id"
+    private static let maxLogEntries = 120
+    private static let maxPreviewPixelSize = 1024
 
     private let dedup = PhotoEventDeduplicator()
     private var sseTask: Task<Void, Never>?
@@ -189,12 +251,15 @@ final class TetherCoordinator: ObservableObject {
     func start(client: NxCameraClient) {
         guard !isRunning else { return }
         guard client.caps.fsEvents else {
-            lastError = NSLocalizedString("tether.error.unsupported", comment: "")
+            let msg = NSLocalizedString("tether.error.unsupported", comment: "")
+            lastError = msg
+            appendLog(msg, level: .error)
             return
         }
         activeClient = client
         isRunning = true
         lastError = nil
+        appendLog("Started (\(mode.rawValue))", level: .info)
         updateIdleTimer()
 
         sseTask = Task { [weak self] in
@@ -206,6 +271,7 @@ final class TetherCoordinator: ObservableObject {
     }
 
     func stop() {
+        let wasRunning = isRunning
         isRunning = false
         isConnected = false
         sseTask?.cancel()
@@ -218,6 +284,13 @@ final class TetherCoordinator: ObservableObject {
         pocketDimEnabled = false
         endBackgroundGrace()
         updateIdleTimer()
+        if wasRunning {
+            appendLog("Stopped", level: .info)
+        }
+    }
+
+    func clearLog() {
+        eventLog.removeAll()
     }
 
     func setPocketDim(_ enabled: Bool) {
@@ -228,6 +301,7 @@ final class TetherCoordinator: ObservableObject {
     func handleScenePhaseDidEnterBackground() {
         guard isRunning, activeFileName != nil || !pendingQueue.isEmpty else { return }
         beginBackgroundGrace()
+        appendLog("Background grace started", level: .info)
     }
 
     func handleScenePhaseDidBecomeActive() {
@@ -236,6 +310,13 @@ final class TetherCoordinator: ObservableObject {
             sseTask = Task { [weak self] in
                 await self?.runSseLoop(client: client)
             }
+        }
+    }
+
+    private func appendLog(_ message: String, level: TetherLogEntry.Level = .info) {
+        eventLog.append(TetherLogEntry(level: level, message: message))
+        if eventLog.count > Self.maxLogEntries {
+            eventLog.removeFirst(eventLog.count - Self.maxLogEntries)
         }
     }
 
@@ -263,6 +344,7 @@ final class TetherCoordinator: ObservableObject {
         isConnected = true
         lastError = nil
         sseBackoffNs = 1_000_000_000
+        appendLog("SSE connected", level: .info)
     }
 
     private func enqueueSseEvent(_ event: PhotoEvent) {
@@ -270,6 +352,7 @@ final class TetherCoordinator: ObservableObject {
         if mode.matches(event) && dedup.markIfNew(event, mode: mode) {
             pendingQueue.append(event)
             queuedCount = pendingQueue.count
+            appendLog("Queued \(event.name)", level: .info)
         }
     }
 
@@ -278,6 +361,7 @@ final class TetherCoordinator: ObservableObject {
         while !Task.isCancelled && isRunning {
             guard let url = client.eventsURL(since: lastEventId) else {
                 lastError = "Invalid SSE URL"
+                appendLog("Invalid SSE URL", level: .error)
                 stop()
                 return
             }
@@ -292,8 +376,10 @@ final class TetherCoordinator: ObservableObject {
                         await self?.enqueueSseEvent(event)
                     }
                 )
-            } catch PhotoEventStreamClient.StreamError.unsupported {
-                lastError = NSLocalizedString("tether.error.unsupported", comment: "")
+            } catch PhotoEventStreamClient.StreamError.unsupported(let code) {
+                let msg = NSLocalizedString("tether.error.unsupported", comment: "")
+                lastError = msg
+                appendLog("SSE unsupported (HTTP \(code))", level: .error)
                 stop()
                 return
             } catch is CancellationError {
@@ -301,6 +387,7 @@ final class TetherCoordinator: ObservableObject {
             } catch {
                 isConnected = false
                 lastError = error.localizedDescription
+                appendLog("SSE retry: \(error.localizedDescription)", level: .warning)
             }
 
             let waitNs = sseBackoffNs
@@ -319,38 +406,85 @@ final class TetherCoordinator: ObservableObject {
             let event = pendingQueue.removeFirst()
             queuedCount = pendingQueue.count
             activeFileName = event.name
+            let activeMode = mode
 
             guard let client = activeClient else { break }
-            let ok = await downloadAndSave(client: client, event: event, mode: mode)
-            if ok {
+            let result = await downloadAndSave(client: client, event: event, mode: activeMode)
+            if result.ok {
                 transferredCount += 1
                 lastPhotoName = event.name
+                let savedAt = Date()
+                if let thumb = result.thumbnail {
+                    latestPhotoImage = thumb
+                    latestPhotoImageName = event.name
+                    latestPhotoTime = savedAt
+                } else if latestPhotoImage == nil {
+                    latestPhotoTime = savedAt
+                }
                 lastError = nil
+                let suffix = activeMode == .previewOnly ? " (preview)" : ""
+                appendLog("Saved \(event.name)\(suffix)", level: .success)
             } else {
                 failedCount += 1
+                appendLog(lastError ?? "Failed \(event.name)", level: .error)
             }
             activeFileName = nil
         }
     }
 
-    private func downloadAndSave(client: NxCameraClient, event: PhotoEvent, mode: AutoTransferMode) async -> Bool {
+    private func downloadAndSave(
+        client: NxCameraClient,
+        event: PhotoEvent,
+        mode: AutoTransferMode
+    ) async -> (ok: Bool, thumbnail: UIImage?) {
         do {
             if mode == .previewOnly {
                 guard let data = try await client.fetchThumb(relPath: event.relPath, large: true) else {
-                    return false
+                    lastError = "\(event.name): preview unavailable"
+                    return (false, nil)
                 }
-                try await PhotoLibrarySaver.saveImageData(data, fileExtension: "jpg")
-                return true
+                try await PhotoLibrarySaver.saveImageData(
+                    data,
+                    fileExtension: "jpg",
+                    originalFilename: "\(event.stem).jpg"
+                )
+                let thumb = await Self.decodeThumbnail(data: data, maxPixelSize: Self.maxPreviewPixelSize)
+                return (true, thumb)
             } else {
                 let tmpURL = try await client.downloadFile(relPath: event.relPath)
                 defer { try? FileManager.default.removeItem(at: tmpURL) }
-                try await PhotoLibrarySaver.saveFile(at: tmpURL, isRaw: event.isRaw)
-                return true
+                try await PhotoLibrarySaver.saveFile(
+                    at: tmpURL,
+                    isRaw: event.isRaw,
+                    isVideo: event.isVideo,
+                    originalFilename: event.name
+                )
+                var thumb = await Self.decodeThumbnail(fileURL: tmpURL, maxPixelSize: Self.maxPreviewPixelSize)
+                if thumb == nil && event.isRaw {
+                    if let previewData = try? await client.fetchThumb(relPath: event.relPath, large: true) {
+                        thumb = await Self.decodeThumbnail(data: previewData, maxPixelSize: Self.maxPreviewPixelSize)
+                    }
+                }
+                return (true, thumb)
             }
         } catch {
             lastError = "\(event.name): \(error.localizedDescription)"
-            return false
+            return (false, nil)
         }
+    }
+
+    private static func decodeThumbnail(data: Data, maxPixelSize: Int) async -> UIImage? {
+        let cgImage: CGImage? = await Task.detached(priority: .utility) {
+            ImageDownsampler.thumbnailCGImage(data: data, maxPixelSize: maxPixelSize)
+        }.value
+        return cgImage.map { UIImage(cgImage: $0) }
+    }
+
+    private static func decodeThumbnail(fileURL: URL, maxPixelSize: Int) async -> UIImage? {
+        let cgImage: CGImage? = await Task.detached(priority: .utility) {
+            ImageDownsampler.thumbnailCGImage(fileURL: fileURL, maxPixelSize: maxPixelSize)
+        }.value
+        return cgImage.map { UIImage(cgImage: $0) }
     }
 }
 
@@ -361,27 +495,46 @@ enum PhotoLibrarySaver {
         return status == .authorized || status == .limited
     }
 
-    static func saveImageData(_ data: Data, fileExtension: String = "jpg") async throws {
+    static func saveImageData(
+        _ data: Data,
+        fileExtension: String = "jpg",
+        originalFilename: String? = nil
+    ) async throws {
         guard await requestAddAuthorization() else {
             throw NxError.photoPermissionDenied
+        }
+        let resolvedName: String
+        if let name = originalFilename, !name.isEmpty {
+            resolvedName = name
+        } else {
+            resolvedName = "NX_\(Int(Date().timeIntervalSince1970)).\(fileExtension)"
         }
         try await PHPhotoLibrary.shared().performChanges {
             let req = PHAssetCreationRequest.forAsset()
             let options = PHAssetResourceCreationOptions()
-            options.originalFilename = "NX_\(Int(Date().timeIntervalSince1970)).\(fileExtension)"
+            options.originalFilename = resolvedName
             req.addResource(with: .photo, data: data, options: options)
         }
     }
 
-    static func saveFile(at fileURL: URL, isRaw: Bool = false) async throws {
+    static func saveFile(
+        at fileURL: URL,
+        isRaw: Bool = false,
+        isVideo: Bool = false,
+        originalFilename: String? = nil
+    ) async throws {
         guard await requestAddAuthorization() else {
             throw NxError.photoPermissionDenied
         }
+        let resourceType: PHAssetResourceType = isVideo ? .video : (isRaw ? .alternatePhoto : .photo)
         try await PHPhotoLibrary.shared().performChanges {
             let req = PHAssetCreationRequest.forAsset()
             let options = PHAssetResourceCreationOptions()
             options.shouldMoveFile = false
-            req.addResource(with: isRaw ? .alternatePhoto : .photo, fileURL: fileURL, options: options)
+            if let name = originalFilename, !name.isEmpty {
+                options.originalFilename = name
+            }
+            req.addResource(with: resourceType, fileURL: fileURL, options: options)
         }
     }
 }

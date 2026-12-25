@@ -20,21 +20,21 @@
             android:orientation="vertical"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:paddingBottom="24dp">
+            android:paddingBottom="28dp">
 
-            <!-- ============ Compact Header ============ -->
+            <!-- ============ App Header ============ -->
             <LinearLayout
                 android:id="@+id/header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingTop="14dp"
-                android:paddingBottom="14dp">
+                android:paddingTop="18dp"
+                android:paddingBottom="16dp">
 
                 <ImageView
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:contentDescription="@null"
                     android:src="@mipmap/ic_launcher_round" />
 
@@ -46,56 +46,113 @@
                     android:orientation="vertical">
 
                     <TextView
+                        style="@style/NxDisplayTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/app_name"
-                        android:textColor="@color/nx_on_surface"
-                        android:textSize="21sp"
-                        android:textStyle="bold" />
+                        android:text="@string/app_name" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/app_subtitle"
                         android:textColor="@color/nx_text_note"
                         android:textSize="12sp" />
                 </LinearLayout>
 
                 <TextView
-                    android:id="@+id/btnTheme"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_thumb"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:paddingStart="10dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="5dp"
-                    android:text="@string/theme_btn_system"
-                    android:textColor="@color/nx_on_surface"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
                     android:id="@+id/versionLine"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_thumb"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_status_pill"
+                    android:fontFeatureSettings="tnum"
                     android:paddingStart="10dp"
-                    android:paddingTop="5dp"
+                    android:paddingTop="4dp"
                     android:paddingEnd="10dp"
-                    android:paddingBottom="5dp"
+                    android:paddingBottom="4dp"
                     android:textColor="@color/nx_on_surface_variant"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- ============ Connection Card ============ -->
+            <!-- ============ Inline Status Card (matches iOS connectionHeaderCard) ============ -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/statusCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <FrameLayout
+                        android:id="@+id/statusDotHalo"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:background="@drawable/bg_status_dot_halo">
+
+                        <View
+                            android:id="@+id/statusDot"
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/bg_status_dot" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/statusLine"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/status_not_connected"
+                            android:textColor="@color/nx_on_surface"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/deviceLine"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:fontFeatureSettings="tnum"
+                            android:maxLines="1"
+                            android:textColor="@color/nx_text_note"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDisconnect"
+                        style="@style/NxButton.DangerPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="10dp"
+                        android:text="@string/disconnect"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ============ Connect Card ============ -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -103,97 +160,72 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/ipLayout"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                        android:layout_width="match_parent"
+                    <TextView
+                        style="@style/NxSectionLabel"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:hint="@string/camera_ip_hint"
-                        app:boxCornerRadiusBottomEnd="14dp"
-                        app:boxCornerRadiusBottomStart="14dp"
-                        app:boxCornerRadiusTopEnd="14dp"
-                        app:boxCornerRadiusTopStart="14dp"
-                        app:startIconDrawable="@drawable/ic_wifi">
+                        android:text="@string/connect_title" />
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/ipInput"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:imeOptions="actionDone"
-                            android:inputType="textUri"
-                            android:maxLines="1" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                    <!-- Hero Auto-Discover CTA -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDetect"
+                        style="@style/NxButton.Hero"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/detect"
+                        app:icon="@drawable/ic_search"
+                        app:iconGravity="textStart"
+                        app:iconPadding="8dp"
+                        app:iconSize="19dp" />
 
+                    <!-- Rounded IP field + compact tonal Connect button -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnDetect"
-                            style="@style/NxButton.Tonal"
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/ipLayout"
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/detect"
-                            app:icon="@drawable/ic_search" />
+                            android:hint="@string/camera_ip_hint"
+                            app:boxBackgroundColor="@color/nx_surface_container_low"
+                            app:boxCornerRadiusBottomEnd="14dp"
+                            app:boxCornerRadiusBottomStart="14dp"
+                            app:boxCornerRadiusTopEnd="14dp"
+                            app:boxCornerRadiusTopStart="14dp"
+                            app:boxStrokeColor="@color/nx_outline_variant"
+                            app:startIconDrawable="@drawable/ic_wifi"
+                            app:startIconTint="@color/nx_on_surface_variant">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/ipInput"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
+                                android:imeOptions="actionDone"
+                                android:inputType="textUri"
+                                android:maxLines="1"
+                                android:textSize="14sp" />
+                        </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnConnect"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:layout_weight="1"
-                            android:text="@string/connect"
-                            app:icon="@drawable/ic_link" />
-                    </LinearLayout>
-
-                    <!-- Status pill row -->
-                    <LinearLayout
-                        android:id="@+id/statusCard"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_thumb"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="12dp"
-                        android:paddingTop="9dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="9dp">
-
-                        <View
-                            android:id="@+id/statusDot"
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
-                            android:background="@drawable/bg_status_dot" />
-
-                        <TextView
-                            android:id="@+id/statusLine"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:layout_weight="1"
-                            android:text="@string/status_not_connected"
-                            android:textColor="@color/nx_on_surface_variant"
-                            android:textSize="13sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnDisconnect"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/NxButton.Tonal"
                             android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginStart="8dp"
                             android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="4dp"
-                            android:text="@string/disconnect"
-                            android:textColor="@color/nx_error"
-                            android:textSize="12sp"
-                            android:visibility="gone" />
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:text="@string/connect"
+                            app:icon="@drawable/ic_link"
+                            app:iconSize="17dp" />
                     </LinearLayout>
 
                     <ProgressBar
@@ -201,31 +233,39 @@
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="10dp"
                         android:indeterminate="true"
                         android:visibility="gone" />
 
+                    <!-- Collapsible Advanced Ports -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAdvancedPorts"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:minHeight="32dp"
                         android:paddingStart="2dp"
                         android:paddingTop="4dp"
-                        android:paddingEnd="2dp"
+                        android:paddingEnd="6dp"
                         android:paddingBottom="0dp"
                         android:text="@string/advanced_ports_show"
                         android:textColor="@color/nx_text_note"
-                        android:textSize="11sp" />
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_chevron_down"
+                        app:iconGravity="end"
+                        app:iconPadding="4dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/nx_text_note" />
 
                     <LinearLayout
                         android:id="@+id/advancedPortRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal"
                         android:visibility="gone">
 
@@ -236,17 +276,21 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:hint="@string/daemon_port_hint"
+                            app:boxBackgroundColor="@color/nx_surface_container_low"
                             app:boxCornerRadiusBottomEnd="12dp"
                             app:boxCornerRadiusBottomStart="12dp"
                             app:boxCornerRadiusTopEnd="12dp"
-                            app:boxCornerRadiusTopStart="12dp">
+                            app:boxCornerRadiusTopStart="12dp"
+                            app:boxStrokeColor="@color/nx_outline_variant">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/portInput"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
                                 android:inputType="number"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textSize="14sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -257,17 +301,21 @@
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:hint="@string/cgi_port_hint"
+                            app:boxBackgroundColor="@color/nx_surface_container_low"
                             app:boxCornerRadiusBottomEnd="12dp"
                             app:boxCornerRadiusBottomStart="12dp"
                             app:boxCornerRadiusTopEnd="12dp"
-                            app:boxCornerRadiusTopStart="12dp">
+                            app:boxCornerRadiusTopStart="12dp"
+                            app:boxStrokeColor="@color/nx_outline_variant">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/cgiPortInput"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
                                 android:inputType="number"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textSize="14sp" />
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
                 </LinearLayout>
@@ -278,7 +326,7 @@
                 android:id="@+id/actionRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:visibility="gone">
 
@@ -304,12 +352,12 @@
                             <FrameLayout
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
-                                android:background="@drawable/bg_pill"
+                                android:background="@drawable/bg_icon_badge"
                                 android:backgroundTint="@color/nx_primary_container">
 
                                 <ImageView
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
+                                    android:layout_width="21dp"
+                                    android:layout_height="21dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:src="@drawable/ic_photo_library"
@@ -317,13 +365,11 @@
                             </FrameLayout>
 
                             <TextView
+                                style="@style/NxCardTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:text="@string/browse_gallery"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:layout_marginTop="14dp"
+                                android:text="@string/browse_gallery" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -353,12 +399,12 @@
                             <FrameLayout
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
-                                android:background="@drawable/bg_pill"
+                                android:background="@drawable/bg_icon_badge"
                                 android:backgroundTint="@color/nx_secondary_container">
 
                                 <ImageView
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
+                                    android:layout_width="21dp"
+                                    android:layout_height="21dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:src="@drawable/ic_remote"
@@ -366,13 +412,11 @@
                             </FrameLayout>
 
                             <TextView
+                                style="@style/NxCardTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:text="@string/remote_control"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:layout_marginTop="14dp"
+                                android:text="@string/remote_control" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -393,13 +437,15 @@
                     android:layout_marginTop="10dp"
                     android:visibility="gone"
                     app:cardBackgroundColor="@color/nx_primary_container"
-                    app:strokeColor="@color/nx_primary">
+                    app:cardCornerRadius="16dp"
+                    app:strokeColor="@color/nx_primary"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -413,7 +459,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:lineSpacingExtra="2dp"
+                            android:lineSpacingExtra="3dp"
                             android:text="@string/reframe_companion_banner_body"
                             android:textColor="@color/nx_on_primary_container"
                             android:textSize="12sp" />
@@ -423,8 +469,10 @@
                             style="@style/NxButton.Compact"
                             android:layout_width="wrap_content"
                             android:layout_height="34dp"
-                            android:layout_marginTop="10dp"
-                            android:text="@string/reframe_companion_banner_btn" />
+                            android:layout_marginTop="12dp"
+                            android:text="@string/reframe_companion_banner_btn"
+                            android:textColor="@color/nx_on_primary"
+                            app:backgroundTint="@color/nx_primary" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -436,13 +484,15 @@
                     android:layout_marginTop="10dp"
                     android:visibility="gone"
                     app:cardBackgroundColor="@color/nx_tertiary_container"
-                    app:strokeColor="@color/nx_tertiary">
+                    app:cardCornerRadius="16dp"
+                    app:strokeColor="@color/nx_tertiary"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -456,7 +506,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:lineSpacingExtra="2dp"
+                            android:lineSpacingExtra="3dp"
                             android:text="@string/reframe_metol_lut_warn_body"
                             android:textColor="@color/nx_on_tertiary_container"
                             android:textSize="12sp" />
@@ -476,17 +526,17 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:padding="15dp">
 
                         <FrameLayout
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:background="@drawable/bg_pill"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_icon_badge"
                             android:backgroundTint="@color/nx_tertiary_container">
 
                             <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@null"
                                 android:src="@drawable/ic_palette"
@@ -501,12 +551,10 @@
                             android:orientation="vertical">
 
                             <TextView
+                                style="@style/NxCardTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/lut_title"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:text="@string/lut_title" />
 
                             <TextView
                                 android:id="@+id/lutTileSub"
@@ -519,8 +567,8 @@
                         </LinearLayout>
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_chevron_right"
                             app:tint="@color/nx_text_note" />
@@ -541,17 +589,17 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:padding="15dp">
 
                         <FrameLayout
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:background="@drawable/bg_pill"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_icon_badge"
                             android:backgroundTint="@color/nx_primary_container">
 
                             <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@null"
                                 android:src="@drawable/ic_download"
@@ -566,12 +614,10 @@
                             android:orientation="vertical">
 
                             <TextView
+                                style="@style/NxCardTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/auto_transfer_title"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:text="@string/auto_transfer_title" />
 
                             <TextView
                                 android:id="@+id/autoTransferSub"
@@ -597,21 +643,20 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
-                            android:background="@drawable/bg_pill"
-                            android:backgroundTint="@color/nx_primary_container"
-                            android:paddingStart="8dp"
+                            android:background="@drawable/bg_badge_ok"
+                            android:paddingStart="9dp"
                             android:paddingTop="3dp"
-                            android:paddingEnd="8dp"
+                            android:paddingEnd="9dp"
                             android:paddingBottom="3dp"
                             android:text="@string/auto_transfer_badge_on"
-                            android:textColor="@color/nx_on_primary_container"
+                            android:textColor="@color/nx_ok"
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:visibility="gone" />
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_chevron_right"
                             app:tint="@color/nx_text_note" />
@@ -632,17 +677,17 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:padding="15dp">
 
                         <FrameLayout
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:background="@drawable/bg_pill"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_icon_badge"
                             android:backgroundTint="@color/nx_secondary_container">
 
                             <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@null"
                                 android:src="@drawable/ic_volume_up"
@@ -657,12 +702,10 @@
                             android:orientation="vertical">
 
                             <TextView
+                                style="@style/NxCardTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/sound_title"
-                                android:textColor="@color/nx_on_surface"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:text="@string/sound_title" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -674,8 +717,8 @@
                         </LinearLayout>
 
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_chevron_right"
                             app:tint="@color/nx_text_note" />
@@ -689,24 +732,24 @@
                 style="@style/NxActionTile"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="15dp">
 
                     <FrameLayout
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/bg_pill"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon_badge"
                         android:backgroundTint="@color/nx_secondary_container">
 
                         <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_tune"
@@ -721,12 +764,10 @@
                         android:orientation="vertical">
 
                         <TextView
+                            style="@style/NxCardTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/stack_title"
-                            android:textColor="@color/nx_on_surface"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:text="@string/stack_title" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -738,8 +779,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_chevron_right"
                         app:tint="@color/nx_text_note" />
@@ -767,7 +808,7 @@
                         android:orientation="horizontal">
 
                         <TextView
-                            style="@style/NxSectionTitle"
+                            style="@style/NxCardTitle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -783,11 +824,17 @@
                             app:iconSize="15dp" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:background="@color/nx_outline_variant" />
+
                     <TableLayout
                         android:id="@+id/infoTable"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
                         android:shrinkColumns="1"
                         android:stretchColumns="1" />
 
@@ -795,7 +842,7 @@
                         android:id="@+id/daemonActionRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:visibility="gone">
@@ -843,7 +890,68 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- ============ Compact Setup Guide (Collapsed when connected) ============ -->
+            <!-- ============ Appearance / Preferences Card (matches iOS settingsCard) ============ -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        style="@style/NxSectionLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/theme_dialog_title" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_segment_container"
+                        android:padding="3dp">
+
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/themeToggleGroup"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:checkedButton="@id/btnThemeSystem"
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnThemeSystem"
+                                style="@style/NxSegmentButton"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_weight="1"
+                                android:text="@string/theme_system" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnThemeLight"
+                                style="@style/NxSegmentButton"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_weight="1"
+                                android:text="@string/theme_light" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnThemeDark"
+                                style="@style/NxSegmentButton"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_weight="1"
+                                android:text="@string/theme_dark" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                    </FrameLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ============ Collapsible Quick Setup Guide ============ -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -876,9 +984,15 @@
                             android:id="@+id/helpToggle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_pill"
+                            android:paddingStart="10dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="3dp"
                             android:text="@string/how_to_collapse"
-                            android:textColor="@color/nx_primary"
-                            android:textSize="12sp" />
+                            android:textColor="@color/nx_on_surface_variant"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <TextView
@@ -886,18 +1000,10 @@
                         style="@style/NxNote"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp" />
+                        android:layout_marginTop="10dp"
+                        android:lineSpacingExtra="4dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:id="@+id/deviceLine"
-                style="@style/NxNote"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textSize="11sp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

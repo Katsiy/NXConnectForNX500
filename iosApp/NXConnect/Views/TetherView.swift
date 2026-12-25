@@ -14,6 +14,16 @@ private struct TetherContentView: View {
     @EnvironmentObject private var appState: AppState
     @ObservedObject var tether: TetherCoordinator
 
+    @State private var showLatestPreview = false
+    @State private var showLog = false
+
+    private static let timeFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "HH:mm:ss"
+        return fmt
+    }()
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -21,11 +31,14 @@ private struct TetherContentView: View {
                     ScrollView {
                         VStack(spacing: 14) {
                             statusCard(client: client)
+                            latestShotCard
                             modeCard
                             statsCard
+                            logCard
                             pocketHintCard
                         }
                         .padding(16)
+                        .padding(.bottom, 28)
                     }
                     .background(NxTheme.background)
                 } else {
@@ -49,6 +62,9 @@ private struct TetherContentView: View {
             }
             .navigationTitle(LocalizedStringKey("tab.tether"))
             .navigationBarTitleDisplayMode(.inline)
+            .fullScreenCover(isPresented: $showLatestPreview) {
+                latestPreviewSheet
+            }
         }
     }
 
@@ -116,6 +132,79 @@ private struct TetherContentView: View {
         .nxCard()
     }
 
+    private var latestShotCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(LocalizedStringKey("tether.latest.title"), systemImage: "photo")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(NxTheme.onSurface)
+                Spacer()
+                if let time = tether.latestPhotoTime {
+                    Text(Self.timeFormatter.string(from: time))
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(NxTheme.onSurfaceVariant)
+                }
+            }
+
+            if let image = tether.latestPhotoImage {
+                ZStack(alignment: .bottomTrailing) {
+                    Color(uiColor: .secondarySystemBackground)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 210)
+                        .overlay {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.white)
+                        .padding(6)
+                        .background(Color.black.opacity(0.6))
+                        .clipShape(Circle())
+                        .padding(8)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .onTapGesture {
+                    showLatestPreview = true
+                }
+
+                if let name = tether.latestPhotoImageName ?? tether.lastPhotoName {
+                    HStack {
+                        Text(name)
+                            .font(.caption.monospaced())
+                            .foregroundColor(NxTheme.onSurface)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        if let time = tether.latestPhotoTime {
+                            Text(Self.timeFormatter.string(from: time))
+                                .font(.caption2.monospaced())
+                                .foregroundColor(NxTheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.title3)
+                        .foregroundColor(NxTheme.onSurfaceVariant)
+                    Text(LocalizedStringKey("tether.latest.empty"))
+                        .font(.caption)
+                        .foregroundColor(NxTheme.onSurfaceVariant)
+                    Spacer()
+                }
+                .padding(.vertical, 14)
+                .padding(.horizontal, 12)
+                .background(NxTheme.surfaceLow)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .nxCard()
+    }
+
     private var modeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(LocalizedStringKey("tether.mode.title"))
@@ -158,6 +247,81 @@ private struct TetherContentView: View {
         .nxCard()
     }
 
+    private var logCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showLog.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: showLog ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(NxTheme.onSurfaceVariant)
+                        Text(LocalizedStringKey("tether.log.title"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(NxTheme.onSurface)
+                        if !tether.eventLog.isEmpty {
+                            Text("\(tether.eventLog.count)")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundColor(NxTheme.onSurfaceVariant)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(NxTheme.surfaceVariant)
+                                .clipShape(Capsule())
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if !tether.eventLog.isEmpty {
+                    Button(LocalizedStringKey("tether.log.clear")) {
+                        tether.clearLog()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(NxTheme.primary)
+                }
+            }
+
+            if showLog {
+                if tether.eventLog.isEmpty {
+                    Text(LocalizedStringKey("tether.log.empty"))
+                        .font(.caption)
+                        .foregroundColor(NxTheme.onSurfaceVariant)
+                        .padding(.vertical, 4)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(tether.eventLog.reversed()) { entry in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text(Self.timeFormatter.string(from: entry.timestamp))
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(NxTheme.onSurfaceVariant)
+                                    Circle()
+                                        .fill(logColor(entry.level))
+                                        .frame(width: 6, height: 6)
+                                        .padding(.top, 4)
+                                    Text(entry.message)
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(entry.level == .error ? NxTheme.error : NxTheme.onSurface)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }
+                        .padding(10)
+                    }
+                    .frame(maxHeight: 220)
+                    .background(NxTheme.surfaceLow)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+        }
+        .nxCard()
+    }
+
     private var pocketHintCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(LocalizedStringKey("tether.ios_note_title"), systemImage: "info.circle")
@@ -180,7 +344,7 @@ private struct TetherContentView: View {
                 Text(LocalizedStringKey("tether.pocket_active"))
                     .font(.headline)
                     .foregroundColor(.gray)
-                Text("\(tether.transferredCount) saved · \(tether.queuedCount) queued")
+                Text(String(format: NSLocalizedString("tether.pocket_stats_fmt", comment: ""), tether.transferredCount, tether.queuedCount))
                     .font(.subheadline.monospacedDigit())
                     .foregroundColor(.gray.opacity(0.8))
                 Text(LocalizedStringKey("tether.pocket_tap"))
@@ -191,6 +355,63 @@ private struct TetherContentView: View {
         }
         .onTapGesture {
             tether.setPocketDim(false)
+        }
+    }
+
+    private var latestPreviewSheet: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if let image = tether.latestPhotoImage {
+                ZoomableImageView(image: image)
+                    .ignoresSafeArea()
+            }
+
+            VStack {
+                HStack {
+                    Button {
+                        showLatestPreview = false
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Circle())
+                    }
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        if let name = tether.latestPhotoImageName ?? tether.lastPhotoName {
+                            Text(name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.white)
+                        }
+                        if let time = tether.latestPhotoTime {
+                            Text(Self.timeFormatter.string(from: time))
+                                .font(.caption2.monospaced())
+                                .foregroundColor(.white.opacity(0.8))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.45))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .padding()
+
+                Spacer()
+            }
+        }
+    }
+
+    private func logColor(_ level: TetherLogEntry.Level) -> Color {
+        switch level {
+        case .info: return NxTheme.primary
+        case .success: return NxTheme.ok
+        case .warning: return NxTheme.warn
+        case .error: return NxTheme.error
         }
     }
 

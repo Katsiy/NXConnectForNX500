@@ -12,6 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="@drawable/ic_arrow_back"
+        app:navigationIconTint="@color/nx_on_surface"
         app:title="@string/lut_title">
 
         <LinearLayout
@@ -20,7 +21,7 @@
             android:layout_gravity="end"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingEnd="8dp">
+            android:paddingEnd="10dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTrash"
@@ -35,22 +36,22 @@
                 android:id="@+id/btnImport"
                 style="@style/NxButton.Compact"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="2dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
                 android:text="@string/lut_import"
                 app:icon="@drawable/ic_upload"
-                app:iconSize="16dp" />
+                app:iconSize="15dp" />
         </LinearLayout>
     </com.google.android.material.appbar.MaterialToolbar>
 
-    <!-- ============ Preview Stage (LUMIX Lab style) ============ -->
+    <!-- ============ Preview Stage ============ -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="14dp"
         android:layout_marginEnd="14dp"
         app:cardBackgroundColor="#080A0E"
-        app:cardCornerRadius="20dp"
+        app:cardCornerRadius="18dp"
         app:strokeColor="@color/nx_outline_variant"
         app:strokeWidth="1dp">
 
@@ -88,7 +89,7 @@
                     android:paddingEnd="10dp"
                     android:paddingBottom="4dp"
                     android:text="@string/lut_original"
-                    android:textColor="#EDF1F7"
+                    android:textColor="#F2F2F4"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     app:layout_constraintStart_toStartOf="parent"
@@ -102,28 +103,28 @@
                     android:layout_height="32dp"
                     android:layout_margin="10dp"
                     android:text="@string/lut_pick_photo"
-                    android:textColor="#EDF1F7"
+                    android:textColor="#F2F2F4"
                     app:backgroundTint="@color/nx_scrim_pill"
                     app:cornerRadius="999dp"
                     app:icon="@drawable/ic_image"
                     app:iconSize="15dp"
-                    app:iconTint="#EDF1F7"
+                    app:iconTint="#F2F2F4"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
 
-                <!-- Hold-to-compare hint at bottom-end -->
+                <!-- Hold-to-compare hint -->
                 <TextView
                     android:id="@+id/compareHint"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_margin="10dp"
                     android:background="@drawable/bg_pill"
-                    android:paddingStart="8dp"
+                    android:paddingStart="9dp"
                     android:paddingTop="3dp"
-                    android:paddingEnd="8dp"
+                    android:paddingEnd="9dp"
                     android:paddingBottom="3dp"
                     android:text="@string/lut_hold_compare"
-                    android:textColor="#C2CEDF"
+                    android:textColor="#E2E2E8"
                     android:textSize="10sp"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent" />
@@ -145,10 +146,10 @@
                 android:layout_height="wrap_content"
                 android:background="@color/nx_surface_container"
                 android:orientation="vertical"
-                android:paddingStart="14dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="12dp">
+                android:paddingStart="16dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -157,18 +158,17 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        style="@style/NxSectionLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/lut_strength"
-                        android:textColor="@color/nx_on_surface_variant"
-                        android:textSize="12sp" />
+                        android:text="@string/lut_strength" />
 
                     <com.google.android.material.slider.Slider
                         android:id="@+id/strengthSlider"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
                         android:stepSize="5.0"
                         android:value="100.0"
@@ -177,19 +177,20 @@
 
                     <TextView
                         android:id="@+id/strengthValue"
-                        android:layout_width="40dp"
+                        android:layout_width="44dp"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
                         android:text="100%"
                         android:textColor="@color/nx_on_surface"
-                        android:textSize="12sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -206,6 +207,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnApply"
+                        style="@style/NxButton"
                         android:layout_width="0dp"
                         android:layout_height="42dp"
                         android:layout_marginStart="10dp"
@@ -213,7 +215,8 @@
                         android:enabled="false"
                         android:minHeight="42dp"
                         android:text="@string/lut_apply"
-                        android:textSize="13sp" />
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -226,14 +229,15 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="14dp"
-        android:paddingTop="10dp"
+        android:paddingTop="12dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="6dp">
 
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/filterChips"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="6dp"
             app:selectionRequired="true"
             app:singleSelection="true">
 
@@ -263,10 +267,10 @@
         <EditText
             android:id="@+id/searchInput"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="38dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_thumb"
+            android:background="@drawable/bg_input_surface"
             android:hint="@string/lut_search_hint"
             android:imeOptions="actionSearch"
             android:inputType="text"
@@ -278,17 +282,17 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Active status / V-Log banner (shown only when relevant) -->
+    <!-- Active status / V-Log banner -->
     <TextView
         android:id="@+id/domainNotice"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="4dp"
+        android:paddingBottom="6dp"
         android:text="@string/lut_vlog_notice"
         android:textColor="@color/nx_warn"
-        android:textSize="11sp"
+        android:textSize="12sp"
         android:visibility="gone" />
 
     <!-- ============ LUT List ============ -->
@@ -310,7 +314,7 @@
                 android:paddingStart="14dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="14dp"
-                android:paddingBottom="16dp" />
+                android:paddingBottom="20dp" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <ProgressBar
