@@ -57,6 +57,8 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image as SkiaImage
 import org.jetbrains.skia.ImageInfo
 import java.awt.Desktop
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.URLEncoder
 import java.nio.ByteBuffer
@@ -66,6 +68,9 @@ import java.text.SimpleDateFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
+import javax.imageio.ImageIO
+import javax.imageio.ImageReadParam
+import javax.imageio.stream.ImageInputStream
 import java.util.Locale
 
 enum class NavTab {
@@ -109,6 +114,7 @@ class DesktopAppState(
     var daemonStatus by mutableStateOf("")
 
     // Gallery
+    private val maxThumbCacheEntries = 96
     var folders by mutableStateOf<List<String>>(emptyList())
     var selectedFolder by mutableStateOf<String?>(null)
     var mediaItems by mutableStateOf<List<MediaEntry>>(emptyList())
@@ -116,6 +122,7 @@ class DesktopAppState(
     var galleryStatus by mutableStateOf("")
     val selectedMedia = mutableStateListOf<String>()
     val thumbCache = mutableStateMapOf<String, ImageBitmap>()
+    private val thumbOrder = ArrayDeque<String>()
     var viewerEntry by mutableStateOf<MediaEntry?>(null)
     var viewerBitmap by mutableStateOf<ImageBitmap?>(null)
     var viewerLoading by mutableStateOf(false)
@@ -274,6 +281,7 @@ class DesktopAppState(
         mediaItems = emptyList()
         selectedMedia.clear()
         thumbCache.clear()
+        thumbOrder.clear()
         viewerEntry = null
         viewerBitmap = null
         latestTetherFile = null
@@ -443,18 +451,20 @@ class DesktopAppState(
                 val items = cam.listMedia(folder)
                 mediaItems = items
                 galleryStatus = "${items.size} item(s) in $folder"
-                // Prefetch thumbnails gently for visible items
+                // Prefetch thumbnails gently for first batch only, bounded by LRU cap
+                val prefetchLimit = minOf(items.size, maxThumbCacheEntries)
                 launch(Dispatchers.IO) {
-                    for (entry in items) {
+                    for (i in 0 until prefetchLimit) {
+                        val entry = items[i]
                         if (camera !== cam || selectedFolder != folder) break
                         if (thumbCache.containsKey(entry.relPath)) continue
                         if (!entry.isPlainImage && !(entry.isRaw && !cam.isReframeOnly && cam.daemonCaps.rawThumb)) continue
-                        val bytes = runCatching { cam.fetchThumb(entry.relPath, width = 360, quality = 78) }.getOrNull()
+                        val bytes = runCatching { cam.fetchThumb(entry.relPath, width = 320, quality = 75) }.getOrNull()
                         if (bytes != null && bytes.isNotEmpty()) {
-                            val bmp = decodeToImageBitmap(bytes)
+                            val bmp = decodeToImageBitmap(bytes, maxDim = 400)
                             if (bmp != null) {
                                 withContext(Dispatchers.Main) {
-                                    thumbCache[entry.relPath] = bmp
+                                    putThumbCache(entry.relPath, bmp)
                                 }
                             }
                         }
@@ -496,7 +506,7 @@ class DesktopAppState(
                     }
                 }
                 if (bytes != null && viewerEntry?.relPath == entry.relPath) {
-                    viewerBitmap = decodeToImageBitmap(bytes) ?: viewerBitmap
+                    viewerBitmap = decodeToImageBitmap(bytes, maxDim = 1800) ?: viewerBitmap
                 }
             } catch (e: Exception) {
                 galleryStatus = "Preview failed: ${e.message}"
@@ -673,7 +683,8 @@ class DesktopAppState(
                     val file = savedPath.toFile()
                     val ext = file.extension.lowercase()
                     val bmp = if (ext in setOf("jpg", "jpeg", "png", "bmp", "webp")) {
-                        runCatching { decodeToImageBitmap(file.readBytes()) }.getOrNull()
+                        // Subsample 28MP tethered JPEGs down to preview size (prevents 112 MB native bitmap spikes!)
+                        runCatching { decodeFileSubsampled(file, maxDim = 1280) }.getOrNull()
                     } else null
                     val ts = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
                     withContext(Dispatchers.Main) {
@@ -858,9 +869,71 @@ class DesktopAppState(
         soundPlayer.stop()
     }
 
-    private fun decodeToImageBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
-        SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
+    private fun putThumbCache(key: String, bmp: ImageBitmap) {
+        thumbOrder.remove(key)
+        thumbOrder.addLast(key)
+        thumbCache[key] = bmp
+        while (thumbOrder.size > maxThumbCacheEntries) {
+            val oldest = thumbOrder.removeFirst()
+            thumbCache.remove(oldest)
+        }
+    }
+
+    /**
+     * Decodes encoded JPEG/PNG bytes into a Compose [ImageBitmap], eagerly closing the native
+     * Skia [SkiaImage] wrapper after rasterizing so off-heap Skia caches don't balloon.
+     * Optional [maxDim] downsamples oversized images to keep heap & native RAM bounded.
+     */
+    private fun decodeToImageBitmap(bytes: ByteArray, maxDim: Int = 0): ImageBitmap? = runCatching {
+        if (maxDim > 0 && bytes.size > 512 * 1024) {
+            ByteArrayInputStream(bytes).use { bis ->
+                val iis = ImageIO.createImageInputStream(bis) ?: return@use null
+                return@runCatching decodeStreamSubsampled(iis, maxDim)
+            }
+        }
+        val img = SkiaImage.makeFromEncoded(bytes)
+        try {
+            val outW = img.width
+            val outH = img.height
+            if (outW <= 0 || outH <= 0) return@runCatching null
+            val bmp = SkiaBitmap()
+            bmp.allocPixels(ImageInfo(outW, outH, ColorType.BGRA_8888, ColorAlphaType.OPAQUE))
+            img.readPixels(bmp)
+            bmp.setImmutable()
+            bmp.asComposeImageBitmap()
+        } finally {
+            img.close()
+        }
     }.getOrNull()
+
+    private fun decodeFileSubsampled(file: File, maxDim: Int): ImageBitmap? = runCatching {
+        val iis = ImageIO.createImageInputStream(file) ?: return@runCatching null
+        decodeStreamSubsampled(iis, maxDim)
+    }.getOrNull()
+
+    private fun decodeStreamSubsampled(iis: ImageInputStream, maxDim: Int): ImageBitmap? = iis.use { stream ->
+        val readers = ImageIO.getImageReaders(stream)
+        if (!readers.hasNext()) return@use null
+        val reader = readers.next()
+        try {
+            reader.input = stream
+            val w = reader.getWidth(0)
+            val h = reader.getHeight(0)
+            val longest = maxOf(w, h)
+            var sub = 1
+            while (longest / sub > maxDim && sub < 16) sub *= 2
+            val param: ImageReadParam = reader.defaultReadParam
+            if (sub > 1) param.setSourceSubsampling(sub, sub, 0, 0)
+            val bi: BufferedImage = reader.read(0, param)
+            val bw = bi.width
+            val bh = bi.height
+            val pixels = IntArray(bw * bh)
+            bi.getRGB(0, 0, bw, bh, pixels, 0, bw)
+            argbToImageBitmap(pixels, bw, bh)
+        } finally {
+            reader.dispose()
+        }
+    }
 
     private fun argbToImageBitmap(argb: IntArray, width: Int, height: Int): ImageBitmap {
         val buf = ByteBuffer.allocate(width * height * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -868,6 +941,7 @@ class DesktopAppState(
         val bmp = SkiaBitmap()
         bmp.allocPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE))
         bmp.installPixels(bmp.imageInfo, buf.array(), width * 4)
+        bmp.setImmutable()
         return bmp.asComposeImageBitmap()
     }
 }

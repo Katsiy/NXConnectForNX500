@@ -33,7 +33,15 @@ tasks.withType<Test>().configureEach {
 compose.desktop {
     application {
         mainClass = "com.nxwa.nxconnect.desktop.MainKt"
-        jvmArgs("-Xmx2g", "-Dsun.java2d.d3d=false")
+        jvmArgs(
+            "-Xms48m",
+            "-Xmx768m",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=25",
+            "-XX:G1PeriodicGCInterval=15000",
+            "-XX:+UseStringDeduplication",
+            "-Dsun.java2d.d3d=false",
+        )
 
         nativeDistributions {
             // Portable app-image via `:desktop:packagePortable` needs zero WiX / zero internet.
@@ -97,7 +105,12 @@ tasks.register("packagePortable") {
             "--main-jar", mainJar.name,
             "--main-class", "com.nxwa.nxconnect.desktop.MainKt",
             "--runtime-image", runtimeDir.absolutePath,
-            "--java-options", "-Xmx2g",
+            "--java-options", "-Xms48m",
+            "--java-options", "-Xmx768m",
+            "--java-options", "-XX:MinHeapFreeRatio=10",
+            "--java-options", "-XX:MaxHeapFreeRatio=25",
+            "--java-options", "-XX:G1PeriodicGCInterval=15000",
+            "--java-options", "-XX:+UseStringDeduplication",
             "--java-options", "-Dsun.java2d.d3d=false",
         )
         val result = ProcessBuilder(args).inheritIO().start().waitFor()
