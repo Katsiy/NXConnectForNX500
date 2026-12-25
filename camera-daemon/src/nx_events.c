@@ -202,8 +202,10 @@ void nx_events_poll_inotify(void)
             break;
         }
         ssize_t pos = 0;
-        while (pos < n) {
+        while (pos + (ssize_t)sizeof(struct inotify_event) <= n) {
             struct inotify_event *ev = (struct inotify_event *)(buf + pos);
+            size_t rem = (size_t)(n - pos) - sizeof(struct inotify_event);
+            if (ev->len > rem) break;
             if (ev->len > 0 && ev->name[0] != '\0' && ev->name[0] != '.') {
                 if (ev->wd == s_root_wd) {
                     if (ev->mask & IN_ISDIR) {

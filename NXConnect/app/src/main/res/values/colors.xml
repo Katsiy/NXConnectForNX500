@@ -1,55 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ============ Brand & Accent (Darkroom Material 3) ============ -->
-    <color name="nx_primary">#6EA8FF</color>
-    <color name="nx_on_primary">#071730</color>
-    <color name="nx_primary_container">#1B3660</color>
-    <color name="nx_on_primary_container">#D9E7FF</color>
+    <!-- ============ Brand & Accent (Warm Neutral Camera Companion - Light) ============ -->
+    <color name="nx_primary">#B34F22</color>
+    <color name="nx_on_primary">#FFFFFF</color>
+    <color name="nx_primary_container">#FBE8DF</color>
+    <color name="nx_on_primary_container">#5C220A</color>
 
-    <color name="nx_secondary">#7FD4FF</color>
-    <color name="nx_on_secondary">#06202E</color>
-    <color name="nx_secondary_container">#16364A</color>
-    <color name="nx_on_secondary_container">#D0ECFF</color>
+    <color name="nx_secondary">#2B6E6B</color>
+    <color name="nx_on_secondary">#FFFFFF</color>
+    <color name="nx_secondary_container">#DCEFED</color>
+    <color name="nx_on_secondary_container">#0E3B39</color>
 
-    <!-- Film amber accent for LUT favorites / active highlights -->
-    <color name="nx_tertiary">#F2BC57</color>
-    <color name="nx_on_tertiary">#2B1C00</color>
-    <color name="nx_tertiary_container">#45320C</color>
-    <color name="nx_on_tertiary_container">#FFE4AF</color>
+    <!-- Film amber accent for LUT studio / highlights -->
+    <color name="nx_tertiary">#9E6B15</color>
+    <color name="nx_on_tertiary">#FFFFFF</color>
+    <color name="nx_tertiary_container">#F7EBD3</color>
+    <color name="nx_on_tertiary_container">#4A3004</color>
 
-    <color name="nx_error">#FF6E6E</color>
-    <color name="nx_on_error">#340808</color>
-    <color name="nx_error_container">#521B1B</color>
-    <color name="nx_on_error_container">#FFDAD6</color>
+    <color name="nx_error">#C93636</color>
+    <color name="nx_on_error">#FFFFFF</color>
+    <color name="nx_error_container">#FDE4E4</color>
+    <color name="nx_on_error_container">#5C1010</color>
 
-    <!-- ============ Tonal Surface Hierarchy ============ -->
-    <color name="nx_background">#0A0D12</color>
-    <color name="nx_on_background">#EDF1F7</color>
-    <color name="nx_surface">#0F131B</color>
-    <color name="nx_on_surface">#EDF1F7</color>
-    <color name="nx_surface_variant">#262F3F</color>
-    <color name="nx_on_surface_variant">#9AA6B8</color>
-    <color name="nx_surface_container_low">#121721</color>
-    <color name="nx_surface_container">#161C27</color>
-    <color name="nx_surface_container_high">#1D2533</color>
-    <color name="nx_surface_container_highest">#263042</color>
+    <!-- ============ Tonal Surface Hierarchy (Warm Paper / Alabaster) ============ -->
+    <color name="nx_background">#F6F6F4</color>
+    <color name="nx_on_background">#18181A</color>
+    <color name="nx_surface">#FFFFFF</color>
+    <color name="nx_on_surface">#18181A</color>
+    <color name="nx_surface_variant">#EAEAE5</color>
+    <color name="nx_on_surface_variant">#5A5A60</color>
+    <color name="nx_surface_container_low">#F2F2EF</color>
+    <color name="nx_surface_container">#FFFFFF</color>
+    <color name="nx_surface_container_high">#EFEFEC</color>
+    <color name="nx_surface_container_highest">#E5E5E0</color>
 
-    <color name="nx_outline">#414D61</color>
-    <color name="nx_outline_variant">#263041</color>
+    <color name="nx_outline">#C8C8C3</color>
+    <color name="nx_outline_variant">#E3E3DE</color>
 
     <!-- ============ Semantic ============ -->
-    <color name="nx_ok">#57D98B</color>
-    <color name="nx_warn">#F2BC57</color>
-    <color name="nx_shutter_red">#FF5252</color>
-    <color name="nx_text_dim">#9AA6B8</color>
-    <color name="nx_text_note">#738096</color>
-    <color name="nx_scrim_pill">#B80B0F17</color>
+    <color name="nx_ok">#177549</color>
+    <color name="nx_warn">#925E12</color>
+    <color name="nx_shutter_red">#D93838</color>
+    <color name="nx_text_dim">#5A5A60</color>
+    <color name="nx_text_note">#686870</color>
+    <color name="nx_scrim_pill">#B8141416</color>
 
     <!-- ============ Legacy Aliases ============ -->
-    <color name="nx_accent">#6EA8FF</color>
-    <color name="nx_on_accent">#071730</color>
-    <color name="nx_surface_dark">#0A0D12</color>
-    <color name="nx_bg">#0A0D12</color>
-    <color name="nx_card">#161C27</color>
-    <color name="nx_err">#FF6E6E</color>
+    <color name="nx_accent">#B34F22</color>
+    <color name="nx_on_accent">#FFFFFF</color>
+    <color name="nx_surface_dark">#141416</color>
+    <color name="nx_bg">#F6F6F4</color>
+    <color name="nx_card">#FFFFFF</color>
+    <color name="nx_err">#C93636</color>
 </resources>

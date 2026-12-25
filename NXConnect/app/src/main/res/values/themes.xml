@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.NXConnect" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.NXConnect" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/nx_primary</item>
         <item name="colorOnPrimary">@color/nx_on_primary</item>
         <item name="colorPrimaryContainer">@color/nx_primary_container</item>
@@ -34,8 +34,8 @@
 
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">@color/nx_background</item>
         <item name="materialCardViewStyle">@style/NxCard</item>
         <item name="materialButtonStyle">@style/NxButton</item>

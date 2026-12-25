@@ -29,14 +29,16 @@ import androidx.core.view.updatePadding
  */
 object EdgeToEdge {
 
-    /** 在 Activity onCreate 里尽早调用：声明由我们处理 insets */
-    fun setup(activity: Activity) {
+    /** 在 Activity onCreate 里尽早调用：声明由我们处理 insets，并按日间/夜间模式自动切换系统栏图标色 */
+    fun setup(activity: Activity, forceDark: Boolean = false) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
-        // 深色背景配浅色图标
-        WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            .isAppearanceLightStatusBars = false
-        WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            .isAppearanceLightNavigationBars = false
+        val nightMask = activity.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val isNight = nightMask == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val useLightBars = !forceDark && !isNight
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = useLightBars
+        controller.isAppearanceLightNavigationBars = useLightBars
     }
 
     /**

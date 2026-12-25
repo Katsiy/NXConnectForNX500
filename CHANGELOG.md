@@ -4,6 +4,31 @@
 
 ---
 
+## 1.2.0
+
+### 新增：四态固件自动识别与纯 Reframe 8181 无线相簿直连
+
+- **四态 `FirmwareProfile` 自动识别**：根据 `/api/v1/caps` 与端口探测自动区分 **纯 Metol**、**Reframe + Metol**、**Reframe + 极简伴侣包**、**纯 Reframe（8181）** 四种机身环境，按需开放/隐藏对应功能入口，并在 `Reframe + Metol` 共存时显示 LUT 冲突提醒条。
+- **纯 Reframe 8181 直连**：未安装伴侣包/Metol 时自动探测 8181 端口（`/api/v1/camera/hello`、`/api/v1/camera/info`，自动排除 `service:"rvf"` 模式并优先读 `fw_ver`），支持分页相簿列表、缩略图（含 `.SRW` `204` 降级）与 `%20` 编码原图下载，保留相册浏览与离线高感降噪能力。
+- **极简 Reframe 伴侣包（`reframe-companion/`）**：新增独立安装/卸载/打包脚本与 `NX500-Reframe-Companion-v1.2.0.zip`（POSIX `/` 路径、原子替换防 `ETXTBSY`、SSH 安全卸载），在不改动 Reframe 原生菜单/LUT/2.5K 的前提下补齐 `dropbear` + v2 守护进程 + 直方图 + 有声电子快门。
+
+### 新增：自定义快门声（`ShutterSoundActivity`）
+
+- 内置 **5 款纯程序化合成 16-bit 44.1 kHz PCM WAV** 音效（经典单反、旁轴镜间、现代微单、扫街轻柔、胶片过片），支持导入本地 `.ogg/.wav`（魔数校验 + 512 KB 上限流式读取）、手机端异步试听、一键下发至相机、机身试响、有声电子快门开关与一键恢复原厂。
+- 走 **v2 HTTP `/api/v1/sound/*` 优先 + SSH `execBytes` 回退**双通道，与 Metol 2.0 及 Reframe 伴侣包完全互通。
+
+### 焕新：纯中性日夜主题与外观切换
+
+- 彻底去除旧版深蓝底色偏色，重绘为 **日间暖白（`#F6F6F4`）+ 暖铜橙** 与 **夜间哑光炭黑（`#0E0E10`）** 中性 `Theme.Material3.DayNight.NoActionBar` 配色，并通过 WCAG AA ≥ 4.5:1 对比度校准；顶栏新增「跟随系统 / 日间 / 夜间」外观切换胶囊，状态栏与导航栏图标随主题自动反色。
+
+### 相机端 v2 守护进程与可靠性加固
+
+- `/api/v1/caps` 新增 `env`、`reframe`、`metol`、`companion`、`shutter_sound`、`hist` 字段；新增 `/api/v1/sound/{state,upload,reset,test,enable,disable}`（POST 405、512 KB 413、非法格式 415、精确 `argv[0]` basename 进程匹配、`EINTR` 重试 + `fsync`/`close` 原子写盘）。
+- 合入 `hwclock -w` 状态返回（`rtc_synced`）、`nx_events.c` `inotify_event` 边界检查与 `build-v2.ps1` UTF-8 LF 补丁生成；内置 ELF 更新至 `187,928 B`（MD5 `35bfdd2e0c533ff41947a055d5ccddd3`，`R_ARM_COPY = 0`）。
+- 单元测试扩展至 **22 套件 / 204 项测试全绿**（新增 `FirmwareAndSoundTest` 与 14 项 `Reframe8181AndSoundHttpTest`）。
+
+---
+
 ## 1.1.0
 
 ### 新增：离线多帧高感降噪（28MP 手机端无损堆栈）

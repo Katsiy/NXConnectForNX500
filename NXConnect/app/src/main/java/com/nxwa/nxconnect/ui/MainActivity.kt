@@ -30,6 +30,7 @@ import com.nxwa.nxconnect.lut.NxLutRepo
 import com.nxwa.nxconnect.net.AutoTransferMode
 import com.nxwa.nxconnect.net.CameraDiscovery
 import com.nxwa.nxconnect.net.CameraMode
+import com.nxwa.nxconnect.net.FirmwareProfile
 import com.nxwa.nxconnect.net.NetworkBinder
 import com.nxwa.nxconnect.net.NxCamera
 import com.nxwa.nxconnect.net.NxCapdtmReader
@@ -122,6 +123,9 @@ class MainActivity : AppCompatActivity() {
         b.btnLut.setOnClickListener {
             startActivity(Intent(this, LutActivity::class.java))
         }
+        b.btnShutterSound.setOnClickListener {
+            startActivity(Intent(this, ShutterSoundActivity::class.java))
+        }
         b.btnStack.setOnClickListener {
             startActivity(Intent(this, StackActivity::class.java))
         }
@@ -129,6 +133,9 @@ class MainActivity : AppCompatActivity() {
         b.btnSyncTime.setOnClickListener { syncCameraTime(manual = true) }
         b.btnUpgradeDaemon.setOnClickListener { confirmUpgradeDaemon() }
         b.btnRestoreDaemon.setOnClickListener { confirmRestoreDaemon() }
+        b.btnTheme.setOnClickListener { showThemeDialog() }
+        b.btnReframeGuide.setOnClickListener { showReframeCompanionDialog() }
+        refreshThemeButtonLabel()
 
         lifecycleScope.launch {
             AutoTransferService.state.collect { renderAutoTransferTile(it) }
@@ -186,6 +193,50 @@ class MainActivity : AppCompatActivity() {
         TintUtil.tintBackground(b.statusDot.background, dotColor)?.let { b.statusDot.background = it }
     }
 
+    private fun refreshThemeButtonLabel() {
+        val labelRes = when (ThemePrefs.get(this)) {
+            ThemePrefs.Mode.SYSTEM -> R.string.theme_btn_system
+            ThemePrefs.Mode.LIGHT -> R.string.theme_btn_light
+            ThemePrefs.Mode.DARK -> R.string.theme_btn_dark
+        }
+        b.btnTheme.setText(labelRes)
+    }
+
+    private fun showThemeDialog() {
+        val modes = ThemePrefs.Mode.entries
+        val labels = arrayOf(
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark),
+        )
+        val currentIdx = modes.indexOf(ThemePrefs.get(this)).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme_dialog_title)
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                ThemePrefs.set(this, modes[which])
+                refreshThemeButtonLabel()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showReframeCompanionDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reframe_companion_dialog_title)
+            .setMessage(R.string.reframe_companion_dialog_msg)
+            .setPositiveButton(R.string.crash_dialog_ok, null)
+            .show()
+    }
+
+    private fun firmwareProfileLabel(profile: FirmwareProfile): String? = when (profile) {
+        FirmwareProfile.PURE_REFRAME -> getString(R.string.env_pure_reframe)
+        FirmwareProfile.REFRAME_COMPANION -> getString(R.string.env_reframe_companion)
+        FirmwareProfile.PURE_METOL -> getString(R.string.env_pure_metol)
+        FirmwareProfile.REFRAME_METOL -> getString(R.string.env_reframe_metol)
+        FirmwareProfile.UNKNOWN -> null
+    }
+
     private fun refreshConnectedUi() {
         val connected = NxApp.isConnected
         b.actionRow.visibility = if (connected) View.VISIBLE else View.GONE
@@ -193,8 +244,20 @@ class MainActivity : AppCompatActivity() {
         b.btnDisconnect.visibility = if (connected) View.VISIBLE else View.GONE
         setHelpExpanded(!connected)
         if (connected) {
-            status(getString(R.string.status_connected_ip, NxApp.cameraIp ?: ""), R.color.nx_ok)
-            loadOverview(autoSyncTime = true)
+            val profile = NxApp.camera?.firmwareProfile ?: FirmwareProfile.UNKNOWN
+            b.btnRemote.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
+            b.btnShutterSound.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
+            b.btnSyncTime.visibility = if (profile.supportsRemote) View.VISIBLE else View.GONE
+            b.reframeBanner.visibility = if (profile.isReframeOnly) View.VISIBLE else View.GONE
+            b.lutConflictBanner.visibility = if (profile.hasLutConflictWarning) View.VISIBLE else View.GONE
+
+            val statusText = if (profile.isReframeOnly) {
+                getString(R.string.status_connected_reframe_fmt, NxApp.cameraIp ?: "")
+            } else {
+                getString(R.string.status_connected_ip, NxApp.cameraIp ?: "")
+            }
+            status(statusText, R.color.nx_ok)
+            loadOverview(autoSyncTime = profile.supportsRemote)
             probeMetolLutSupport()
             probeDaemonUpgradeStatus()
             renderAutoTransferTile(AutoTransferService.state.value)
@@ -205,6 +268,9 @@ class MainActivity : AppCompatActivity() {
             b.infoDivider.visibility = View.GONE
             b.daemonActionRow.visibility = View.GONE
             b.btnAutoTransfer.visibility = View.GONE
+            b.btnShutterSound.visibility = View.GONE
+            b.reframeBanner.visibility = View.GONE
+            b.lutConflictBanner.visibility = View.GONE
         }
     }
 
@@ -289,9 +355,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun probeMetolLutSupport() {
         val cam = NxApp.camera
-        if (cam != null && cam.daemonCaps.isV2) {
-            b.btnLut.visibility = if (cam.daemonCaps.lut) View.VISIBLE else View.GONE
-            return
+        if (cam != null) {
+            val profile = cam.firmwareProfile
+            if (!profile.supportsLut) {
+                b.btnLut.visibility = View.GONE
+                return
+            }
+            if (cam.daemonCaps.isV2) {
+                b.btnLut.visibility = if (cam.daemonCaps.lut) View.VISIBLE else View.GONE
+                return
+            }
         }
         val ip = NxApp.cameraIp ?: return
         lifecycleScope.launch {
@@ -306,6 +379,7 @@ class MainActivity : AppCompatActivity() {
         b.daemonActionRow.visibility = View.GONE
         b.btnUpgradeDaemon.visibility = View.GONE
         b.btnRestoreDaemon.visibility = View.GONE
+        if (cam.isReframeOnly) return
 
         lifecycleScope.launch {
             val insp = NxDaemonUpdater.inspect(ip)
@@ -444,6 +518,9 @@ class MainActivity : AppCompatActivity() {
         val rows = buildList {
             add(getString(R.string.info_model) to (o.model ?: unknown))
             o.firmware?.let { add(getString(R.string.info_firmware) to it) }
+            NxApp.camera?.firmwareProfile?.let { firmwareProfileLabel(it) }?.let { envLabel ->
+                add(getString(R.string.info_env) to envLabel)
+            }
             add(
                 getString(R.string.info_battery) to buildString {
                     append(batteryText)
@@ -611,10 +688,12 @@ class MainActivity : AppCompatActivity() {
                     NetworkBinder.candidateNetworks(this@MainActivity)
                         .firstOrNull()?.let { NetworkBinder.bindTo(it) }
                 }
-                val verify = CameraDiscovery.verify(ip, ctx = this@MainActivity)
+                val explicitPort = daemonPort.takeIf { it != NxCamera.PORT }
+                val verify = CameraDiscovery.verify(ip, port = explicitPort, ctx = this@MainActivity)
                 when (verify) {
                     is CameraDiscovery.Result.Found -> {
-                        NxApp.connect(ip, daemonPort, cgiPort)
+                        val effectivePort = if (verify.isReframeOnly) verify.port else daemonPort
+                        NxApp.connect(ip, effectivePort, cgiPort, reframeOnly = verify.isReframeOnly)
                         val activeCam = NxApp.camera!!
                         getSharedPreferences("nx", MODE_PRIVATE).edit()
                             .putString("last_ip", ip)
@@ -623,19 +702,21 @@ class MainActivity : AppCompatActivity() {
                             .apply()
                         val info = verify.info
                         val detail = listOfNotNull(info.model, info.firmware).joinToString(" · ")
-                        val connectedText = if (detail.isNotEmpty()) {
-                            getString(R.string.status_connected_fmt, ip, detail)
-                        } else {
-                            getString(R.string.status_connected_ip, ip)
+                        val connectedText = when {
+                            verify.isReframeOnly -> getString(R.string.status_connected_reframe_fmt, ip)
+                            detail.isNotEmpty() -> getString(R.string.status_connected_fmt, ip, detail)
+                            else -> getString(R.string.status_connected_ip, ip)
                         }
                         status(connectedText, R.color.nx_ok)
                         // Negotiate v2 capabilities before refreshing overview so badge & fast paths activate immediately
                         withContext(Dispatchers.IO) { activeCam.probeDaemonCaps(force = true) }
                         refreshConnectedUi()
 
-                        val caps = withContext(Dispatchers.IO) { activeCam.detectCapabilities() }
-                        if (caps.mode != CameraMode.FULL_MOD) {
-                            status(UiLabels.capabilitiesSummary(this@MainActivity, caps), R.color.nx_warn)
+                        if (!verify.isReframeOnly) {
+                            val caps = withContext(Dispatchers.IO) { activeCam.detectCapabilities() }
+                            if (caps.mode != CameraMode.FULL_MOD) {
+                                status(UiLabels.capabilitiesSummary(this@MainActivity, caps), R.color.nx_warn)
+                            }
                         }
                     }
 

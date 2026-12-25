@@ -62,14 +62,32 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/btnTheme"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_thumb"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:paddingStart="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="5dp"
+                    android:text="@string/theme_btn_system"
+                    android:textColor="@color/nx_on_surface"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/versionLine"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_pill"
+                    android:background="@drawable/bg_thumb"
                     android:paddingStart="10dp"
-                    android:paddingTop="4dp"
+                    android:paddingTop="5dp"
                     android:paddingEnd="10dp"
-                    android:paddingBottom="4dp"
+                    android:paddingBottom="5dp"
                     android:textColor="@color/nx_on_surface_variant"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -367,6 +385,84 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
+                <!-- Pure Reframe Companion Pack Recommendation Banner -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/reframeBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/nx_primary_container"
+                    app:strokeColor="@color/nx_primary">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/reframe_companion_banner_title"
+                            android:textColor="@color/nx_on_primary_container"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/reframe_companion_banner_body"
+                            android:textColor="@color/nx_on_primary_container"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnReframeGuide"
+                            style="@style/NxButton.Compact"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/reframe_companion_banner_btn" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Reframe + Metol LUT Conflict Warning Banner -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/lutConflictBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/nx_tertiary_container"
+                    app:strokeColor="@color/nx_tertiary">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/reframe_metol_lut_warn_title"
+                            android:textColor="@color/nx_on_tertiary_container"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/reframe_metol_lut_warn_body"
+                            android:textColor="@color/nx_on_tertiary_container"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <!-- Metol LUT Studio Tile -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/btnLut"
@@ -512,6 +608,70 @@
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:visibility="gone" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/nx_text_note" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Custom Shutter Sound Tile (Metol & Reframe Companion Pack) -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/btnShutterSound"
+                    style="@style/NxActionTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="16dp">
+
+                        <FrameLayout
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_pill"
+                            android:backgroundTint="@color/nx_secondary_container">
+
+                            <ImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_volume_up"
+                                app:tint="@color/nx_on_secondary_container" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sound_title"
+                                android:textColor="@color/nx_on_surface"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/sound_tile_sub"
+                                android:textColor="@color/nx_text_note"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <ImageView
                             android:layout_width="20dp"

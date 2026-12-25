@@ -28,6 +28,7 @@ class NxApp : Application() {
         instance = this
         // 尽早安装：真机出现过"切画质后进程直接没了"，没有日志就无从定位
         CrashLog.install(this)
+        com.nxwa.nxconnect.ui.ThemePrefs.applySaved(this)
         NetworkBinder.appContext = this
         NxShell.socketFactoryProvider = { NetworkBinder.boundNetwork?.socketFactory }
         NxShell.logger = { msg -> log(msg) }
@@ -51,32 +52,44 @@ class NxApp : Application() {
         @Volatile
         var cameraIp: String? = null
 
-        /** 实际使用的端口（真机 80/8080；联调模拟相机时可能是 8081/8082） */
+        /** 实际使用的端口（真机 80/8080；纯 Reframe 为 8181；联调模拟相机时可能是 8081/8082） */
         @Volatile
         var daemonPort: Int = NxCamera.PORT
 
         @Volatile
         var cgiPort: Int = NxCamera.CGI_PORT
 
+        @Volatile
+        var isReframeOnly: Boolean = false
+            private set
+
         private val logBuffer = ArrayDeque<String>()
         private const val LOG_LIMIT = 300
 
-        fun connect(ip: String, port: Int = daemonPort, cgi: Int = cgiPort) {
+        fun connect(
+            ip: String,
+            port: Int = daemonPort,
+            cgi: Int = cgiPort,
+            reframeOnly: Boolean = false,
+        ) {
             cameraIp = ip
             daemonPort = port
             cgiPort = cgi
+            isReframeOnly = reframeOnly
             // Android 侧传入网络绑定实现；协议层本身是纯 JVM 的，测试时用 HttpBinder.None
-            camera = NxCamera(ip, port, cgi, AndroidHttpBinder(instance)).also { cam ->
+            camera = NxCamera(ip, port, cgi, AndroidHttpBinder(instance), isReframeOnly = reframeOnly).also { cam ->
                 // 协议层不依赖 Android，日志通过钩子接回这里
                 cam.logger = { msg -> log(msg) }
             }
-            log("已连接相机 $ip（daemon:$port cgi:$cgi）")
+            val modeTag = if (reframeOnly) "Reframe-8181" else "daemon:$port cgi:$cgi"
+            log("已连接相机 $ip（$modeTag）")
         }
 
         fun disconnect() {
             log("断开相机 ${cameraIp ?: "-"}")
             camera = null
             cameraIp = null
+            isReframeOnly = false
             NetworkBinder.unbind()
         }
 

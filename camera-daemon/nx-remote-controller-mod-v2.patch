@@ -1,5 +1,5 @@
 diff --git a/nx-remote-controller-daemon/api_server.c b/nx-remote-controller-daemon/api_server.c
-index eb96ade..6908fdd 100644
+index eb96ade..3bbf862 100644
 --- a/nx-remote-controller-daemon/api_server.c
 +++ b/nx-remote-controller-daemon/api_server.c
 @@ -1,3 +1,6 @@
@@ -48,13 +48,14 @@ index eb96ade..6908fdd 100644
      }
  }
  
-@@ -202,16 +230,36 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
+@@ -202,16 +230,37 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
      static const struct mg_str lcd_prefix = MG_MK_STR("lcd/");
      static const struct mg_str led_prefix = MG_MK_STR("led/");
      static const struct mg_str shutter_prefix = MG_MK_STR("shutter/");
 +    static const struct mg_str fs_prefix = MG_MK_STR("fs/");
 +    static const struct mg_str lut_prefix = MG_MK_STR("lut/");
 +    static const struct mg_str time_prefix = MG_MK_STR("time/");
++    static const struct mg_str sound_prefix = MG_MK_STR("sound/");
      struct http_message *hm = (struct http_message *) p;
      struct mg_str uri;
      struct mg_str func;
@@ -86,7 +87,7 @@ index eb96ade..6908fdd 100644
                      func.p = uri.p + camera_prefix.len;
                      func.len = uri.len - camera_prefix.len;
                      handle_camera_api(nc, hm, &func);
-@@ -239,6 +287,20 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
+@@ -239,6 +288,24 @@ static void ev_handler(struct mg_connection *nc, int ev, void *p)
                      func.p = uri.p + shutter_prefix.len;
                      func.len = uri.len - shutter_prefix.len;
                      handle_shutter_api(nc, hm, &func);
@@ -102,12 +103,16 @@ index eb96ade..6908fdd 100644
 +                    func.p = uri.p + time_prefix.len;
 +                    func.len = uri.len - time_prefix.len;
 +                    nx_ext_handle_time(nc, hm, &func);
++                } else if (has_prefix(&uri, &sound_prefix)) {
++                    func.p = uri.p + sound_prefix.len;
++                    func.len = uri.len - sound_prefix.len;
++                    nx_ext_handle_sound(nc, hm, &func);
 +                } else {
 +                    send_404(nc);
                  }
  
              } else {
-@@ -263,7 +325,10 @@ bool api_server_run(void)
+@@ -263,7 +330,10 @@ bool api_server_run(void)
      s_http_server_opts.document_root = web_root;
      s_http_server_opts.enable_directory_listing = "yes";
  
@@ -119,7 +124,7 @@ index eb96ade..6908fdd 100644
      if (nc == NULL) {
          print_error("mg_bind() failed!");
          mg_mgr_free(&mgr);
-@@ -271,14 +336,20 @@ bool api_server_run(void)
+@@ -271,14 +341,20 @@ bool api_server_run(void)
      }
      mg_set_protocol_http_websocket(nc);
  

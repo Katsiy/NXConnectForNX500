@@ -438,4 +438,72 @@
     <string name="stack_need_two">请至少选择 2 张连拍照片</string>
     <string name="stack_saved_fmt">已保存到 %1$s</string>
     <string name="stack_failed_fmt">合成失败：%1$s</string>
+
+    <!-- 日间/夜间主题 -->
+    <string name="theme_dialog_title">外观主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">日间模式</string>
+    <string name="theme_dark">夜间模式</string>
+    <string name="theme_btn_system">自动</string>
+    <string name="theme_btn_light">日间</string>
+    <string name="theme_btn_dark">夜间</string>
+
+    <!-- 4 态固件生态与 Reframe 提示 -->
+    <string name="info_env">固件环境</string>
+    <string name="env_pure_reframe">纯 Reframe（轻量相册）</string>
+    <string name="env_reframe_companion">Reframe + 极简伴侣包</string>
+    <string name="env_pure_metol">纯 Metol / NX-KS</string>
+    <string name="env_reframe_metol">Reframe + Metol 共存</string>
+    <string name="status_connected_reframe_fmt">已连接（Reframe 轻量模式）：%1$s</string>
+    <string name="reframe_companion_banner_title">推荐安装 Reframe 极简伴侣包</string>
+    <string name="reframe_companion_banner_body">当前为纯 Reframe 轻量模式（相册浏览下载 + 离线降噪）。安装极简伴侣包即可解锁 20fps 实时取景、遥控快门、边拍边传、RAW 预览、直方图与自定义快门声，且完全不改动 Reframe 原生菜单、LUT 与 2.5K。</string>
+    <string name="reframe_companion_banner_btn">查看安装方式</string>
+    <string name="reframe_companion_dialog_title">安装 Reframe 极简伴侣包</string>
+    <string name="reframe_companion_dialog_msg">1. 将仓库中 reframe-companion/ 打包出的 SD 卡文件复制到 NX500 存储卡根目录。\n\n2. 插入 SD 卡并开机，约 3 秒后自动完成安装（安装后可删除卡根目录安装文件）。\n\n3. 重新连接相机 Wi-Fi 并点「自动探测」即可自动解锁完整功能，Reframe 原生菜单、LUT、2.5K 与 8181 相簿均不受影响。\n\n包含组件：dropbear SSH、nx-remote-controller-daemon v2、nx-hist、nx-eshutter-sound。</string>
+    <string name="reframe_metol_lut_warn_title">Reframe + Metol LUT 冲突提示</string>
+    <string name="reframe_metol_lut_warn_body">检测到机身同时安装了 Reframe 与 Metol。请勿同时启用 Reframe 原生 Picture Wizard LUT 与 Metol LUT，以免色彩叠加或异常。</string>
+
+    <!-- 自定义快门声 -->
+    <string name="sound_title">自定义快门声</string>
+    <string name="sound_tile_sub">内置音效、本地 .ogg/.wav 导入与有声电子快门</string>
+    <string name="sound_status_section">机身快门声状态</string>
+    <string name="sound_path_hint">写入 /mnt/mmc/nx-ks/shutter.{ogg,wav}，下次按下快门即生效</string>
+    <string name="sound_state_stock">当前：原厂默认快门声</string>
+    <string name="sound_state_custom_fmt">当前：自定义 %1$s（%2$d KB）</string>
+    <string name="sound_state_error_fmt">读取相机状态失败：%1$s</string>
+    <string name="sound_eshutter_switch">有声电子快门</string>
+    <string name="sound_eshutter_sub">开启电子快门并在拍照时播放自定义快门声</string>
+    <string name="sound_eshutter_running">运行中（已持久化，重启自动生效）</string>
+    <string name="sound_eshutter_not_installed">相机未安装 nx-eshutter-sound 组件</string>
+    <string name="sound_test_camera">机身试响</string>
+    <string name="sound_reset_stock">恢复原厂</string>
+    <string name="sound_presets_section">内置快门音效</string>
+    <string name="sound_presets_hint">可先在手机试听，满意后一键下发到相机 SD 卡</string>
+    <string name="sound_preview_short">试听</string>
+    <string name="sound_apply_short">下发</string>
+    <string name="sound_preset_slr_name">经典单反机械快门</string>
+    <string name="sound_preset_slr_desc">反光板抬落 + 双帘幕清脆机械声（105 ms）</string>
+    <string name="sound_preset_rf_name">旁轴镜间轻快门</string>
+    <string name="sound_preset_rf_desc">利落克制的旁轴金属轻响（60 ms）</string>
+    <string name="sound_preset_ml_name">现代微单清脆声</string>
+    <string name="sound_preset_ml_desc">干净紧凑的双段快门声（72 ms）</string>
+    <string name="sound_preset_soft_name">扫街轻柔快门</string>
+    <string name="sound_preset_soft_desc">低存在感柔和轻响，适合街拍（48 ms）</string>
+    <string name="sound_preset_film_name">复古胶片过片声</string>
+    <string name="sound_preset_film_desc">快门释放后附带短促机械过片声（210 ms）</string>
+    <string name="sound_import_section">导入本地音频</string>
+    <string name="sound_import_hint">支持 .ogg 或 .wav 格式，单文件不超过 512 KB</string>
+    <string name="sound_pick_file">选择本地 .ogg / .wav 文件</string>
+    <string name="sound_preview_phone">手机试听</string>
+    <string name="sound_push_camera">下发到相机</string>
+    <string name="sound_picked_meta_fmt">%1$s · %2$d KB · 已就绪</string>
+    <string name="sound_read_failed_fmt">读取文件失败：%1$s</string>
+    <string name="sound_too_large_fmt">文件过大（%1$d KB），最大支持 512 KB。</string>
+    <string name="sound_invalid_format">音频格式不支持，请选择有效的 .ogg 或 .wav 文件。</string>
+    <string name="sound_push_success_fmt">已将「%1$s」下发到相机</string>
+    <string name="sound_test_played">已在相机端播放快门声</string>
+    <string name="sound_reset_success">已恢复原厂默认快门声</string>
+    <string name="sound_eshutter_enabled_toast">已开启有声电子快门</string>
+    <string name="sound_eshutter_disabled_toast">已关闭有声电子快门</string>
+    <string name="sound_op_failed_fmt">操作失败：%1$s</string>
 </resources>

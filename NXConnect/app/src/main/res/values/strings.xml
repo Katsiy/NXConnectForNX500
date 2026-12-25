@@ -438,4 +438,72 @@
     <string name="stack_need_two">Please select at least 2 photos</string>
     <string name="stack_saved_fmt">Saved to %1$s</string>
     <string name="stack_failed_fmt">Stacking failed: %1$s</string>
+
+    <!-- Day/Night theme -->
+    <string name="theme_dialog_title">Appearance</string>
+    <string name="theme_system">Follow System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_btn_system">Auto</string>
+    <string name="theme_btn_light">Light</string>
+    <string name="theme_btn_dark">Dark</string>
+
+    <!-- 4-state FirmwareProfile & Reframe banners -->
+    <string name="info_env">Environment</string>
+    <string name="env_pure_reframe">Reframe (Gallery Lite)</string>
+    <string name="env_reframe_companion">Reframe + Companion</string>
+    <string name="env_pure_metol">Metol / NX-KS</string>
+    <string name="env_reframe_metol">Reframe + Metol</string>
+    <string name="status_connected_reframe_fmt">Connected (Reframe Lite): %1$s</string>
+    <string name="reframe_companion_banner_title">Install Reframe Companion Pack</string>
+    <string name="reframe_companion_banner_body">Currently in Reframe Gallery Lite mode. Install the minimal Companion Pack to unlock 20fps live view, remote shutter, auto-transfer, RAW preview, histogram &amp; custom shutter sound without touching Reframe menus or LUTs.</string>
+    <string name="reframe_companion_banner_btn">How to Install</string>
+    <string name="reframe_companion_dialog_title">Reframe Companion Pack</string>
+    <string name="reframe_companion_dialog_msg">1. Copy the reframe-companion/sd files to the root of your NX500 SD card (FAT32/exFAT).\n\n2. Insert the SD card and power on the camera — installation completes automatically in ~3 seconds.\n\n3. Reconnect Wi-Fi and tap Auto Detect. Reframe native menus, LUTs, 2.5K video, and port-8181 gallery remain untouched.\n\nIncludes: dropbear SSH, nx-remote-controller-daemon v2, nx-hist, and nx-eshutter-sound.</string>
+    <string name="reframe_metol_lut_warn_title">Reframe + Metol LUT Notice</string>
+    <string name="reframe_metol_lut_warn_body">Both Reframe and Metol are detected. Avoid enabling Reframe\'s native Picture Wizard LUT and Metol LUT at the same time to prevent color conflicts.</string>
+
+    <!-- Custom Shutter Sound -->
+    <string name="sound_title">Shutter Sound</string>
+    <string name="sound_tile_sub">Built-in presets, .ogg/.wav import &amp; audible e-shutter</string>
+    <string name="sound_status_section">Camera Sound Status</string>
+    <string name="sound_path_hint">Overrides /mnt/mmc/nx-ks/shutter.{ogg,wav} (takes effect on next shot)</string>
+    <string name="sound_state_stock">Active: Stock camera shutter sound</string>
+    <string name="sound_state_custom_fmt">Active: Custom %1$s (%2$d KB)</string>
+    <string name="sound_state_error_fmt">Failed to read camera status: %1$s</string>
+    <string name="sound_eshutter_switch">Audible Electronic Shutter</string>
+    <string name="sound_eshutter_sub">Play shutter sound when shooting with silent e-shutter</string>
+    <string name="sound_eshutter_running">Running (persisted across reboots)</string>
+    <string name="sound_eshutter_not_installed">nx-eshutter-sound is not installed on camera</string>
+    <string name="sound_test_camera">Test on Camera</string>
+    <string name="sound_reset_stock">Reset Stock</string>
+    <string name="sound_presets_section">Built-in Presets</string>
+    <string name="sound_presets_hint">Tap Preview to audition on phone, or Apply to push to camera SD card</string>
+    <string name="sound_preview_short">Play</string>
+    <string name="sound_apply_short">Apply</string>
+    <string name="sound_preset_slr_name">Classic Mechanical SLR</string>
+    <string name="sound_preset_slr_desc">Two-stage mirror slap + curtain snap (105 ms)</string>
+    <string name="sound_preset_rf_name">Rangefinder Leaf Click</string>
+    <string name="sound_preset_rf_desc">Crisp Leica-style tactile mechanical click (60 ms)</string>
+    <string name="sound_preset_ml_name">Modern Mirrorless Crisp</string>
+    <string name="sound_preset_ml_desc">Clean, tight dual-curtain shutter click (72 ms)</string>
+    <string name="sound_preset_soft_name">Discreet Street Click</string>
+    <string name="sound_preset_soft_desc">Soft, low-profile muffled click (48 ms)</string>
+    <string name="sound_preset_film_name">Retro Film Advance</string>
+    <string name="sound_preset_film_desc">Shutter snap with short mechanical wind zip (210 ms)</string>
+    <string name="sound_import_section">Import Local Audio</string>
+    <string name="sound_import_hint">Supports .ogg or .wav files up to 512 KB</string>
+    <string name="sound_pick_file">Choose .ogg / .wav File</string>
+    <string name="sound_preview_phone">Preview on Phone</string>
+    <string name="sound_push_camera">Push to Camera</string>
+    <string name="sound_picked_meta_fmt">%1$s · %2$d KB · Ready to push</string>
+    <string name="sound_read_failed_fmt">Could not read file: %1$s</string>
+    <string name="sound_too_large_fmt">File is too large (%1$d KB). Maximum supported size is 512 KB.</string>
+    <string name="sound_invalid_format">Unsupported audio file. Please pick a valid .ogg or .wav clip.</string>
+    <string name="sound_push_success_fmt">Pushed \"%1$s\" to camera</string>
+    <string name="sound_test_played">Playing shutter sound on camera</string>
+    <string name="sound_reset_success">Restored stock shutter sound</string>
+    <string name="sound_eshutter_enabled_toast">Audible electronic shutter enabled</string>
+    <string name="sound_eshutter_disabled_toast">Audible electronic shutter disabled</string>
+    <string name="sound_op_failed_fmt">Operation failed: %1$s</string>
 </resources>

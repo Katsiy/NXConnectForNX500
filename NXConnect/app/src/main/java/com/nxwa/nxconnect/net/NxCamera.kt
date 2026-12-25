@@ -42,6 +42,7 @@ class NxCamera(
     val port: Int = PORT,
     val cgiPort: Int = CGI_PORT,
     private val binder: HttpBinder = HttpBinder.None,
+    val isReframeOnly: Boolean = false,
 ) {
 
     companion object {
@@ -85,11 +86,21 @@ class NxCamera(
 
     val hasProbedCaps: Boolean get() = capsProbed
 
+    /** 4 态固件生态画像：纯 Reframe / Reframe+伴侣包 / 纯 Metol / Reframe+Metol */
+    val firmwareProfile: FirmwareProfile
+        get() = if (isReframeOnly) FirmwareProfile.PURE_REFRAME else daemonCaps.firmwareProfile
+
     /**
      * 协商守护进程 v2 能力（`GET /api/v1/caps`）。
-     * 旧版 daemon 返回 404 时静默回退 [DaemonCaps.LEGACY_V1]，永不抛异常。
+     * 纯 Reframe 模式无 80 端口 daemon，直接返回 [DaemonCaps.LEGACY_V1]；
+     * 旧版 daemon 返回 404 时静默回退，永不抛异常。
      */
     suspend fun probeDaemonCaps(force: Boolean = false): DaemonCaps = withContext(Dispatchers.IO) {
+        if (isReframeOnly) {
+            daemonCaps = DaemonCaps.LEGACY_V1
+            capsProbed = true
+            return@withContext daemonCaps
+        }
         if (capsProbed && !force) return@withContext daemonCaps
         val negotiated = try {
             val r = NxHttp.getBytes("$baseUrl/api/v1/caps", 2_000, binder)
@@ -104,7 +115,7 @@ class NxCamera(
         daemonCaps = negotiated
         capsProbed = true
         if (negotiated.isV2) {
-            NxLog("检测到 v2 守护进程（${negotiated.daemon}）：${negotiated.shortFeatureList().joinToString(" · ")}")
+            NxLog("检测到 v2 守护进程（${negotiated.daemon}，env=${negotiated.env}）：${negotiated.shortFeatureList().joinToString(" · ")}")
         }
         negotiated
     }
@@ -184,7 +195,12 @@ class NxCamera(
      * 源码依据：dirlist-cgi 每次请求实时 readdir SD 卡；daemon 目录页只在启动时生成一次。
      */
     suspend fun listDir(path: String = ""): DirListing = withContext(Dispatchers.IO) {
-        // ---- 0) v2 daemon 原生 /api/v1/fs/dirlist（单次返回目录+文件名+真实字节数） ----
+        // ---- 0a) 纯 Reframe 无线相簿（8181 /api/v1/gallery/list 分页列目录） ----
+        if (isReframeOnly) {
+            return@withContext listReframeDir(path)
+        }
+
+        // ---- 0b) v2 daemon 原生 /api/v1/fs/dirlist（单次返回目录+文件名+真实字节数） ----
         if (daemonCaps.fsApi) {
             try {
                 val url = "$baseUrl/api/v1/fs/dirlist?p=" + urlEncode(path)
@@ -282,8 +298,46 @@ class NxCamera(
      *
      * @return 文件名 → 字节数；拿不到时返回空表（不影响浏览）
      */
+    /** 纯 Reframe 无线相簿（8181）分页列目录。 */
+    private suspend fun listReframeDir(path: String): DirListing {
+        val cleanPath = path.trim('/')
+        val dirs = mutableListOf<String>()
+        val files = mutableListOf<String>()
+        val sizes = LinkedHashMap<String, Long>()
+        var offset = 0
+        var pages = 0
+        try {
+            while (pages < 50) {
+                pages++
+                val url = "$baseUrl/api/v1/gallery/list?dir=" + urlEncode(cleanPath) + "&offset=$offset"
+                val r = NxHttp.getBytes(url, 8_000, binder)
+                if (r.code !in 200..299 || r.bytes.isEmpty()) {
+                    return DirListing(cleanPath, emptyList(), emptyList(), ok = false, err = "HTTP ${r.code}")
+                }
+                val o = MiniJson.parseObject(r.bytes.toString(Charsets.UTF_8))
+                for (item in MiniJson.arr(o["items"]).orEmpty()) {
+                    val m = MiniJson.obj(item) ?: continue
+                    val name = MiniJson.str(m, "name") ?: continue
+                    if (cleanPath.isEmpty()) {
+                        dirs += name
+                    } else {
+                        files += name
+                        MiniJson.long(m, "bytes")?.takeIf { it >= 0 }?.let { sizes[name] = it }
+                    }
+                }
+                val next = MiniJson.intAny(o, "next") ?: -1
+                if (next < 0 || next <= offset) break
+                offset = next
+            }
+            return DirListing(path = cleanPath, dirs = dirs, files = files, sizes = sizes)
+        } catch (e: Exception) {
+            return DirListing(cleanPath, emptyList(), emptyList(), ok = false, err = e.message ?: "Reframe gallery error")
+        }
+    }
+
     suspend fun fetchFolderSizes(folder: String): Pair<Map<String, Long>, Map<String, String>> =
         withContext(Dispatchers.IO) {
+            if (isReframeOnly) return@withContext emptyMap<String, Long>() to emptyMap<String, String>()
             try {
                 val html = NxHttp.getText("$baseUrl/DCIM/" + folder.trim('/'), 10_000, binder)
                 val parsed = ListingParser.parse(html, onlyMedia = false)
@@ -347,19 +401,26 @@ class NxCamera(
         return "$cgiUrl/cgi-bin/thumb?f=" + urlEncode(relPath) + "&w=$w&q=$q"
     }
 
-    /** 原图 URL（80 端口静态文件服务） */
+    /** 原图 URL（80 端口静态文件服务，或纯 Reframe 8181 `/file?f=`） */
     fun fileUrl(relPath: String): String =
-        "$baseUrl/DCIM/" + relPath.split('/').joinToString("/") { urlEncode(it) }
+        if (isReframeOnly) "$baseUrl/file?f=" + urlEncode(relPath)
+        else "$baseUrl/DCIM/" + relPath.split('/').joinToString("/") { urlEncode(it) }
 
     /** v2 零解码内嵌缩略图 URL（同时支持 JPG 与 .SRW RAW） */
     fun v2ThumbUrl(relPath: String, large: Boolean = false): String =
         "$baseUrl/api/v1/fs/thumb?f=" + urlEncode(relPath) + "&size=" + if (large) "large" else "small"
 
     /**
-     * 取缩略图。v2 守护进程优先走零解码 `/api/v1/fs/thumb`（支持 JPG 与 .SRW RAW），
+     * 取缩略图。纯 Reframe 走 8181 `/thumb?f=`；
+     * v2 守护进程优先走零解码 `/api/v1/fs/thumb`（支持 JPG 与 .SRW RAW），
      * 失败或旧版守护进程自动回落到 8080 `/cgi-bin/thumb`。
      */
     suspend fun fetchThumb(relPath: String, width: Int = 400, quality: Int = 82): ByteArray {
+        if (isReframeOnly) {
+            val r = NxHttp.getBytes("$baseUrl/thumb?f=" + urlEncode(relPath), 15_000, binder)
+            if (r.code == 200 && r.isJpeg) return r.bytes
+            throw NxException("Reframe 缩略图不可用（HTTP ${r.code}）：$relPath")
+        }
         if (daemonCaps.fsApi) {
             val large = width >= 800
             try {
@@ -586,6 +647,7 @@ class NxCamera(
      */
     suspend fun readOverview(ip: String, includeShell: Boolean = true): CameraOverview =
         withContext(Dispatchers.IO) {
+            if (isReframeOnly) return@withContext readReframeOverview(ip)
             val notes = mutableListOf<String>()
             var info: CameraInfo? = null
             var status: CameraStatus? = null
@@ -681,6 +743,67 @@ class NxCamera(
             )
         }
 
+    /** 纯 Reframe 无线相簿（8181 `/api/v1/camera/info`）概览读取。 */
+    private suspend fun readReframeOverview(ip: String): CameraOverview {
+        val notes = mutableListOf<String>()
+        var model: String? = null
+        var fw: String? = null
+        var mac: String? = null
+        var battPct: Int? = null
+        var camTime: String? = null
+        var sdFree: String? = null
+        var sdTotal: String? = null
+        var uptime: String? = null
+        try {
+            val raw = NxHttp.getText("$baseUrl/api/v1/camera/info", 3_000, binder)
+            val o = MiniJson.parseObject(raw)
+            model = MiniJson.strAny(o, "model")
+            fw = MiniJson.strAny(o, "fw_ver", "version")
+            mac = MiniJson.strAny(o, "mac", "mac_address")
+            battPct = MiniJson.intAny(o, "battery_percent")?.takeIf { it in 0..100 }
+            MiniJson.long(o, "sd_total_bytes")?.takeIf { it > 0 }?.let { sdTotal = formatBytesCompact(it) }
+            MiniJson.long(o, "sd_available_bytes")?.takeIf { it >= 0 }?.let { sdFree = formatBytesCompact(it) }
+            MiniJson.long(o, "uptime_seconds")?.takeIf { it >= 0 }?.let { secs ->
+                val h = (secs / 3600).toInt()
+                val m = ((secs % 3600) / 60).toInt()
+                uptime = if (h > 0) "${h}小时${m}分" else "${m}分"
+            }
+            MiniJson.long(o, "camera_epoch_seconds")?.takeIf { it > 1_000_000_000L }?.let { ep ->
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                camTime = fmt.format(java.util.Date(ep * 1000L))
+            }
+            profile = CameraProfile.of(model)
+        } catch (e: Exception) {
+            notes += "读取 Reframe 相簿信息失败：${e.message?.take(60)}"
+        }
+        return CameraOverview(
+            ip = ip,
+            model = model,
+            firmware = fw,
+            mac = mac,
+            batteryLevel = null,
+            batteryPercent = battPct,
+            charging = null,
+            mode = null,
+            drive = null,
+            cameraTime = camTime,
+            timeDriftSeconds = null,
+            sdFreeText = sdFree,
+            sdTotalText = sdTotal,
+            uptime = uptime,
+            shellAvailable = false,
+            shellTransport = null,
+            notes = notes,
+        )
+    }
+
+    private fun formatBytesCompact(bytes: Long): String = when {
+        bytes >= 1024L * 1024L * 1024L -> "%.1f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+        bytes >= 1024L * 1024L -> "%.0f MB".format(bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
+        else -> "$bytes B"
+    }
+
     private fun urlEncode(s: String): String =
         java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
@@ -694,6 +817,16 @@ class NxCamera(
      *  - cgiThumbOk  : 8080 `/cgi-bin/thumb` 返回 image/jpeg → 缩略图可用
      */
     suspend fun detectCapabilities(): CameraCapabilities = withContext(Dispatchers.IO) {
+        if (isReframeOnly) {
+            return@withContext CameraCapabilities(
+                mode = CameraMode.STATIC_ONLY,
+                daemonOk = false,
+                cgiDirlistOk = true,
+                cgiThumbOk = true,
+                notes = emptyList(),
+                daemonCaps = DaemonCaps.LEGACY_V1,
+            )
+        }
         val notes = mutableListOf<String>()
 
         val daemonOk = try {

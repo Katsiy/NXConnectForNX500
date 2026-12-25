@@ -13,6 +13,9 @@ void nx_ext_handle_lut(struct mg_connection *nc, struct http_message *hm, struct
 /* POST /api/v1/time/sync?wall=YYYY-MM-DD+HH:MM:SS */
 void nx_ext_handle_time(struct mg_connection *nc, struct http_message *hm, struct mg_str *func);
 
+/* /api/v1/sound/... custom shutter sound & audible e-shutter control */
+void nx_ext_handle_sound(struct mg_connection *nc, struct http_message *hm, struct mg_str *func);
+
 /* Shared zlib helper for compressed OSD */
 bool nx_zlib_available(void);
 bool nx_zlib_compress(const unsigned char *src, unsigned long src_len,

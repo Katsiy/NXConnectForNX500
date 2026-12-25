@@ -54,7 +54,7 @@ class ViewerActivity : AppCompatActivity() {
 
         // 全屏看图：与其它页面统一用「根布局吃系统 inset」的做法。
         // 原来用 padTop(b.toolbar)，该写法在遥控页被用户实测确认会被状态栏挡住。
-        EdgeToEdge.setup(this)
+        EdgeToEdge.setup(this, forceDark = true)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
             val top = insets.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.statusBars() or

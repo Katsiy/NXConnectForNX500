@@ -2,7 +2,7 @@
  * NXConnectForNX500 — Samsung NX500 photo transfer & remote control app
  * Copyright (C) 2026 Katsiy and contributors
  *
- * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-License-Identifier: MITNC-1.0
  */
 package com.nxwa.nxconnect.net
 
@@ -24,8 +24,23 @@ data class DaemonCaps(
     val rawThumb: Boolean = false,
     val lut: Boolean = false,
     val timeSync: Boolean = false,
+    val env: String = "unknown",
+    val reframe: Boolean = false,
+    val metol: Boolean = false,
+    val companion: Boolean = false,
+    val shutterSound: Boolean = false,
+    val hist: Boolean = false,
 ) {
     val isV2: Boolean get() = version >= 2
+
+    val firmwareProfile: FirmwareProfile
+        get() = when {
+            env == "reframe_companion" || (reframe && !metol && companion) -> FirmwareProfile.REFRAME_COMPANION
+            env == "reframe_metol" || (reframe && metol) -> FirmwareProfile.REFRAME_METOL
+            env == "pure_metol" || env == "metol" || (metol && !reframe) -> FirmwareProfile.PURE_METOL
+            env == "standalone" -> FirmwareProfile.UNKNOWN
+            else -> FirmwareProfile.UNKNOWN
+        }
 
     fun shortFeatureList(): List<String> = buildList {
         if (mjpeg) add("MJPEG")
@@ -33,6 +48,7 @@ data class DaemonCaps(
         if (rawThumb) add("RAW")
         if (lut) add("LUT")
         if (fsEvents) add("SSE")
+        if (shutterSound) add("Sound")
     }
 
     companion object {
@@ -51,6 +67,12 @@ data class DaemonCaps(
                 rawThumb = MiniJson.bool(o, "raw_thumb") == true,
                 lut = MiniJson.bool(o, "lut") == true,
                 timeSync = MiniJson.bool(o, "time_sync") == true,
+                env = MiniJson.str(o, "env") ?: "unknown",
+                reframe = MiniJson.bool(o, "reframe") == true,
+                metol = MiniJson.bool(o, "metol") == true,
+                companion = MiniJson.bool(o, "companion") == true,
+                shutterSound = MiniJson.bool(o, "shutter_sound") == true,
+                hist = MiniJson.bool(o, "hist") == true,
             )
         }
     }

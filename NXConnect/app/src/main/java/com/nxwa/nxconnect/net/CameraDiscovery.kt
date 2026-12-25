@@ -38,12 +38,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 object CameraDiscovery {
 
     private const val TAG = "CameraDiscovery"
+    const val REFRAME_PORT = 8181
 
     sealed class Result {
         data class Found(
             val ip: String,
             val info: CameraInfo,
             val hasDaemon: Boolean = true,
+            val isReframeOnly: Boolean = false,
+            val port: Int = NxCamera.PORT,
         ) : Result()
 
         /** 端口 80 通了但没有 daemon —— 相机可能在线但 mod 未启动 */
@@ -54,12 +57,14 @@ object CameraDiscovery {
 
     private sealed class Probe {
         data class Daemon(val info: CameraInfo) : Probe()
+        data class ReframeGallery(val info: CameraInfo) : Probe()
         data class HttpOnly(val hint: String) : Probe()
         object Dead : Probe()
     }
 
     private class Scan(
         val found: MutableList<Pair<String, Probe.Daemon>> = mutableListOf(),
+        val reframeFound: MutableList<Pair<String, Probe.ReframeGallery>> = mutableListOf(),
         val httpOnly: MutableList<Pair<String, Probe.HttpOnly>> = mutableListOf(),
         var tried: Int = 0,
     )
@@ -84,6 +89,7 @@ object CameraDiscovery {
             NetworkBinder.bindTo(orderedNetworks(ctx).firstOrNull())
             val result = when (val p = probe(ip, ctx)) {
                 is Probe.Daemon -> Result.Found(ip, p.info)
+                is Probe.ReframeGallery -> Result.Found(ip, p.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
                 is Probe.HttpOnly -> Result.CameraWithoutDaemon(ip, p.hint)
                 Probe.Dead -> Result.NotFound(1, ctx.getString(R.string.discovery_ip_no_response, ip))
             }
@@ -123,6 +129,10 @@ object CameraDiscovery {
                             return@withContext Result.Found(b.ip, info)
                         }
 
+                        is Probe.ReframeGallery -> {
+                            return@withContext Result.Found(b.ip, p.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
+                        }
+
                         is Probe.HttpOnly -> {
                             scan.httpOnly.add(Pair(b.ip, p))
                             scan.tried++
@@ -155,6 +165,7 @@ object CameraDiscovery {
                             scan.tried++
                             when (p) {
                                 is Probe.Daemon -> scan.found.add(Pair(ip, p))
+                                is Probe.ReframeGallery -> scan.reframeFound.add(Pair(ip, p))
                                 is Probe.HttpOnly -> scan.httpOnly.add(Pair(ip, p))
                                 Probe.Dead -> Unit
                             }
@@ -167,6 +178,10 @@ object CameraDiscovery {
                 Log.i(TAG, "found daemon at $ip")
                 return@withContext Result.Found(ip, d.info)
             }
+            scan.reframeFound.firstOrNull()?.let { (ip, r) ->
+                Log.i(TAG, "found Reframe gallery at $ip:$REFRAME_PORT")
+                return@withContext Result.Found(ip, r.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
+            }
         }
 
         // ---- 第二轮：本网段都没找到，才试文档里的历史地址（相机换过网段就是这种情况）----
@@ -177,6 +192,10 @@ object CameraDiscovery {
             scan.found.firstOrNull()?.let { (ip, d) ->
                 Log.i(TAG, "found daemon at $ip (fallback)")
                 return@withContext Result.Found(ip, d.info)
+            }
+            scan.reframeFound.firstOrNull()?.let { (ip, r) ->
+                Log.i(TAG, "found Reframe gallery at $ip:$REFRAME_PORT (fallback)")
+                return@withContext Result.Found(ip, r.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
             }
         }
 
@@ -194,6 +213,10 @@ object CameraDiscovery {
             scan.found.firstOrNull()?.let { (ip, d) ->
                 Log.i(TAG, "found daemon at $ip (full subnet scan)")
                 return@withContext Result.Found(ip, d.info)
+            }
+            scan.reframeFound.firstOrNull()?.let { (ip, r) ->
+                Log.i(TAG, "found Reframe gallery at $ip:$REFRAME_PORT (full subnet scan)")
+                return@withContext Result.Found(ip, r.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
             }
         }
 
@@ -213,6 +236,7 @@ object CameraDiscovery {
                         scan.tried++
                         when (p) {
                             is Probe.Daemon -> scan.found.add(Pair(ip, p))
+                            is Probe.ReframeGallery -> scan.reframeFound.add(Pair(ip, p))
                             is Probe.HttpOnly -> scan.httpOnly.add(Pair(ip, p))
                             Probe.Dead -> Unit
                         }
@@ -263,6 +287,7 @@ object CameraDiscovery {
         if (port == null) {
             return when (val p = probe(ip.trim(), ctx)) {
                 is Probe.Daemon -> Result.Found(ip.trim(), p.info)
+                is Probe.ReframeGallery -> Result.Found(ip.trim(), p.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
                 is Probe.HttpOnly -> Result.CameraWithoutDaemon(ip.trim(), p.hint)
                 Probe.Dead -> Result.NotFound(
                     1,
@@ -271,12 +296,28 @@ object CameraDiscovery {
             }
         }
         val target = ip.trim()
+        if (port == REFRAME_PORT) {
+            when (val r = probeReframeGalleryInternal(target)) {
+                is ReframeProbe.Media ->
+                    return Result.Found(target, r.info, hasDaemon = false, isReframeOnly = true, port = REFRAME_PORT)
+                ReframeProbe.RvfOnly ->
+                    return Result.CameraWithoutDaemon(
+                        target,
+                        ctx?.getString(R.string.discovery_hint_other_port, port)
+                            ?: "Reframe 8181 is in RVF mode (gallery unavailable)",
+                    )
+                ReframeProbe.Absent -> Unit
+            }
+        }
         val client = NxCamera(target, port, port, HttpBinder.None)
-        // 1) daemon 是否在
+        // 1) daemon 是否在（必须为 HTTP 200）
         try {
-            val raw = NxHttp.getText("${client.baseUrl}/api/v1/camera/info", 3_000, HttpBinder.None)
-            if (raw.isNotBlank() && raw.trimStart().startsWith("{")) {
-                return Result.Found(target, client.parseInfo(raw))
+            val resp = NxHttp.getBytes("${client.baseUrl}/api/v1/camera/info", 3_000, HttpBinder.None)
+            if (resp.code == 200 && resp.bytes.isNotEmpty()) {
+                val raw = resp.bytes.toString(Charsets.UTF_8)
+                if (raw.trimStart().startsWith("{")) {
+                    return Result.Found(target, client.parseInfo(raw), port = port)
+                }
             }
         } catch (e: Exception) {
             // 继续下面判定
@@ -388,17 +429,23 @@ object CameraDiscovery {
     private suspend fun probe(ip: String, ctx: Context? = null): Probe {
         val base = "http://$ip"
 
-        // 1) daemon 的 API 是权威判据
-        val infoText = try {
-            withTimeoutOrNull(2_500) { NxHttp.getText("$base/api/v1/camera/info", 2_200) }
+        // 1) daemon 的 API 是权威判据（端口 80，必须为 HTTP 200）
+        val infoResp = try {
+            withTimeoutOrNull(2_500) { NxHttp.getBytes("$base/api/v1/camera/info", 2_200) }
         } catch (e: Exception) {
             null
         }
-        if (!infoText.isNullOrBlank()) {
-            return Probe.Daemon(parseInfo(infoText))
+        if (infoResp != null && infoResp.code == 200 && infoResp.bytes.isNotEmpty()) {
+            val infoText = infoResp.bytes.toString(Charsets.UTF_8)
+            if (infoText.trimStart().startsWith("{")) {
+                return Probe.Daemon(parseInfo(infoText))
+            }
         }
 
-        // 2) 退一步看端口 80 是否有别的 HTTP 服务
+        // 2) 未装 80 端口 daemon 时，探测 Reframe 原生无线相簿（端口 8181）
+        probeReframeGallery(ip)?.let { return Probe.ReframeGallery(it) }
+
+        // 3) 退一步看端口 80 是否有别的 HTTP 服务
         val plain = try {
             withTimeoutOrNull(2_000) { NxHttp.getText("$base/", 1_600) }
         } catch (e: Exception) {
@@ -422,11 +469,58 @@ object CameraDiscovery {
         return Probe.Dead
     }
 
+    private sealed class ReframeProbe {
+        data class Media(val info: CameraInfo) : ReframeProbe()
+        object RvfOnly : ReframeProbe()
+        object Absent : ReframeProbe()
+    }
+
+    /**
+     * 探测 Reframe 原生无线相簿（8181 端口 `/api/v1/camera/hello`）。
+     * 仅在 80 端口无 daemon 时触发，用于自动进入纯 Reframe 轻量模式。
+     */
+    private suspend fun probeReframeGallery(ip: String): CameraInfo? =
+        (probeReframeGalleryInternal(ip) as? ReframeProbe.Media)?.info
+
+    private suspend fun probeReframeGalleryInternal(ip: String): ReframeProbe {
+        val base = "http://$ip:$REFRAME_PORT"
+        val helloResp = try {
+            withTimeoutOrNull(1_800) { NxHttp.getBytes("$base/api/v1/camera/hello", 1_500) }
+        } catch (_: Exception) {
+            null
+        } ?: return ReframeProbe.Absent
+        if (helloResp.code != 200 || helloResp.bytes.isEmpty()) return ReframeProbe.Absent
+        val helloText = helloResp.bytes.toString(Charsets.UTF_8)
+        if (!helloText.trimStart().startsWith("{")) return ReframeProbe.Absent
+        val helloObj = runCatching { MiniJson.parseObject(helloText) }.getOrNull() ?: return ReframeProbe.Absent
+        val model = MiniJson.strAny(helloObj, "model") ?: return ReframeProbe.Absent
+        // Native RVF mode serves service:"rvf" and returns 404 RVF_ONLY for gallery/thumb/file.
+        val service = MiniJson.strAny(helloObj, "service")
+        if (service != null && service.equals("rvf", ignoreCase = true)) return ReframeProbe.RvfOnly
+        val fw = MiniJson.strAny(helloObj, "fw_ver", "version")
+        val infoResp = try {
+            withTimeoutOrNull(1_500) { NxHttp.getBytes("$base/api/v1/camera/info", 1_300) }
+        } catch (_: Exception) {
+            null
+        }
+        val infoText = if (infoResp != null && infoResp.code == 200 && infoResp.bytes.isNotEmpty()) {
+            infoResp.bytes.toString(Charsets.UTF_8)
+        } else {
+            null
+        }
+        val info = if (!infoText.isNullOrBlank() && infoText.trimStart().startsWith("{")) {
+            parseInfo(infoText)
+        } else {
+            CameraInfo(model = model, firmware = fw, raw = helloText)
+        }
+        return ReframeProbe.Media(info)
+    }
+
     internal fun parseInfo(text: String): CameraInfo = try {
         val o = MiniJson.parseObject(text)
         CameraInfo(
             model = MiniJson.strAny(o, "model", "camera", "modelName"),
-            firmware = MiniJson.strAny(o, "firmware", "version", "firmwareVersion"),
+            firmware = MiniJson.strAny(o, "fw_ver", "firmware", "version", "firmwareVersion"),
             mac = MiniJson.strAny(o, "mac", "macAddress", "mac_address"),
             raw = text,
         )

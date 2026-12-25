@@ -1,4 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nx_surface_dark">#FF101418</color>
+    <!-- ============ Brand & Accent (Matte Graphite Camera Companion - Night) ============ -->
+    <color name="nx_primary">#E88D5A</color>
+    <color name="nx_on_primary">#2B1205</color>
+    <color name="nx_primary_container">#472414</color>
+    <color name="nx_on_primary_container">#FFDCC8</color>
+
+    <color name="nx_secondary">#6EC4BF</color>
+    <color name="nx_on_secondary">#082624</color>
+    <color name="nx_secondary_container">#183836</color>
+    <color name="nx_on_secondary_container">#C7F2EE</color>
+
+    <!-- Film amber accent for LUT studio / highlights -->
+    <color name="nx_tertiary">#EAB95A</color>
+    <color name="nx_on_tertiary">#2B1C00</color>
+    <color name="nx_tertiary_container">#42300E</color>
+    <color name="nx_on_tertiary_container">#FFE6B5</color>
+
+    <color name="nx_error">#F27474</color>
+    <color name="nx_on_error">#380A0A</color>
+    <color name="nx_error_container">#4F1C1C</color>
+    <color name="nx_on_error_container">#FFDAD6</color>
+
+    <!-- ============ Tonal Surface Hierarchy (Pure Neutral Obsidian) ============ -->
+    <color name="nx_background">#0E0E10</color>
+    <color name="nx_on_background">#F2F2F4</color>
+    <color name="nx_surface">#141416</color>
+    <color name="nx_on_surface">#F2F2F4</color>
+    <color name="nx_surface_variant">#27272B</color>
+    <color name="nx_on_surface_variant">#A1A1AA</color>
+    <color name="nx_surface_container_low">#161618</color>
+    <color name="nx_surface_container">#1A1A1D</color>
+    <color name="nx_surface_container_high">#232327</color>
+    <color name="nx_surface_container_highest">#2D2D32</color>
+
+    <color name="nx_outline">#4A4A52</color>
+    <color name="nx_outline_variant">#2C2C31</color>
+
+    <!-- ============ Semantic ============ -->
+    <color name="nx_ok">#4CD68A</color>
+    <color name="nx_warn">#EAB95A</color>
+    <color name="nx_shutter_red">#FF5252</color>
+    <color name="nx_text_dim">#A1A1AA</color>
+    <color name="nx_text_note">#8A8A94</color>
+    <color name="nx_scrim_pill">#B80C0C0E</color>
+
+    <!-- ============ Legacy Aliases ============ -->
+    <color name="nx_accent">#E88D5A</color>
+    <color name="nx_on_accent">#2B1205</color>
+    <color name="nx_surface_dark">#0E0E10</color>
+    <color name="nx_bg">#0E0E10</color>
+    <color name="nx_card">#1A1A1D</color>
+    <color name="nx_err">#F27474</color>
 </resources>
